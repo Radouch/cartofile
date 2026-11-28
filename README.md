@@ -1,0 +1,120 @@
+# CartoFile
+
+CartoFile turns a few configuration files into an interactive web map. You describe the base maps, your own
+GeoJSON data, how it looks and what its popups say in JSON files. CartoFile does the rest. The same map can fill a
+whole page or sit inside an article, a museum website or another application.
+
+**[See the example map](https://radouch.github.io/cartofile/)**: capitals, geographic lines and large lakes of the
+whole world, made with [Natural Earth](https://www.naturalearthdata.com/) data. There is also an
+[embedding example](https://radouch.github.io/cartofile/embedded.html) with two maps inside an ordinary page.
+
+## Why CartoFile
+
+- **No programming to make a map.** A map is three small JSON files and your GeoJSON data. Changing a colour, a
+  popup or the starting view means editing a file, not rebuilding the application.
+- **Runs on ordinary web hosting.** CartoFile is a set of static files. Upload them to any web space. No database,
+  no server process and no account with a map provider are required.
+- **Standalone or embedded.** A map is a single `div` element that points to its configuration. A page can hold
+  several independent maps, and a map can be embedded from another website.
+- **Safe popups.** Popup templates use a small, restricted template language. Feature data is always escaped, and
+  configuration can never run JavaScript.
+- **Errors you can act on.** Every configuration file is validated when the map starts. An error names the file and
+  the exact place that is wrong.
+- **Comparison and globe views.** A swipe divider compares two sets of layers over the same base map. A 2D/3D switch
+  shows the map as a globe.
+- **Multilingual.** The interface is available in English and Czech, and titles, legends and popup texts in the
+  configuration can be translated.
+
+## Limits
+
+CartoFile is young. Please check that these limits suit you before you build on it:
+
+- **Raster base maps only.** Base maps and overlays are XYZ, WMS or WMTS image tiles, or terrain shading from
+  elevation tiles. Vector tiles are not supported yet. WMS works only in the Web Mercator projection (EPSG:3857).
+- **GeoJSON in the browser.** Each GeoJSON file is downloaded whole. This works well for hundreds or a few thousand
+  features, not for very large datasets.
+- **Simple styling.** Points can be circles or SVG symbols, lines and areas have a colour and width. Labels,
+  zoom-dependent styles and clustering are not available yet.
+- **Globe view is experimental.** Ordinary web map tiles end at about 85° north and south, so the polar areas of
+  the globe are shown in grey.
+- **Embedding loads Bootstrap's global styles.** When you embed a map in your own page, Bootstrap's base styles can
+  change the look of the rest of the page. Scoped styles are planned.
+- **Feature editing is experimental.** The code contains a foundation for editing points, lines and areas, but it
+  is not part of the release package. See [the editing prototype](docs/feature-editing-prototype.md).
+- **Tile providers have their own terms.** The example uses public services such as the OpenStreetMap tile servers,
+  which allow only light use. For a busy site, choose a provider whose terms fit your traffic.
+
+## Quick start
+
+1. Download `cartofile-<version>.zip` from the [latest release](https://github.com/Radouch/cartofile/releases/latest).
+2. Unpack it and upload the `cartofile` folder to your web hosting.
+3. Open `https://your-site.example/cartofile/` in a browser. You should see the example world map.
+4. Replace the example configuration in the `config` folder with your own data and settings.
+
+The [installation guide](docs/installation.md) explains each step, including building from source. The
+[usage guide](docs/usage.md) shows how to make your own map and how to embed it in another page.
+
+## How a map is described
+
+```html
+<div
+  class="cartofile"
+  style="height: 480px"
+  data-map-definition="./config/maps/map-definition.json"
+  data-map-profile="./config/profiles/single-standalone.json"
+  data-feature-definition="./config/features/feature-definition.json"
+  aria-label="Map of our field trips"
+></div>
+```
+
+- The **map definition** lists the base maps and overlays the reader can choose from.
+- The **presentation profile** chooses the starting view, the single or swipe layout and which layers are switched
+  on at the start.
+- The optional **feature definition** points to your GeoJSON data and sets symbols, legend entries and popups.
+
+The complete reference is in [docs/configuration.md](docs/configuration.md). JSON Schemas for all three files are
+in [public/schemas](public/schemas), so editors such as VS Code can check your files as you type.
+
+## Planned development
+
+These are directions, not promises or dates:
+
+- Saving edited features back to their source and loading them again.
+- Map tools such as measuring distances and areas.
+- Importing and exporting GPX, KML and GeoJSON.
+- Styles that do not affect the page around an embedded map.
+- Better performance with larger datasets, and vector tiles.
+- More interface languages.
+
+Ideas and bug reports are welcome in [GitHub Issues](https://github.com/Radouch/cartofile/issues).
+
+## Development
+
+You need [Node.js](https://nodejs.org/) 22 or newer.
+
+```bash
+npm ci
+npm run dev
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts a local development server with the example pages |
+| `npm run test:run` | Runs the automated tests once |
+| `npm run typecheck` | Checks the TypeScript code |
+| `npm run build` | Validates the configuration, checks types and builds the static site into `dist/` |
+| `npm run preview` | Serves the built `dist/` folder locally |
+
+CartoFile is built with [MapLibre GL JS](https://maplibre.org/), [Vue 3](https://vuejs.org/),
+[Bootstrap 5](https://getbootstrap.com/), TypeScript and [Vite](https://vite.dev/). See
+[CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request and [docs/testing.md](docs/testing.md) for what
+the tests cover.
+
+## License
+
+CartoFile is licensed under the [Mozilla Public License 2.0](LICENSE). You can use it in any website or
+application, including commercial and closed-source ones. If you change CartoFile's own files and share the result,
+you must share those changes under the same license.
+
+The example data is made with [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain.
+Base maps in the example come from their providers under their own terms, as shown in each map's attribution.

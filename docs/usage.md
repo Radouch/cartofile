@@ -1,0 +1,199 @@
+# Usage
+
+This guide shows how to turn the example into your own map and how to put a map into another page. The complete
+list of settings is in the [configuration reference](configuration.md).
+
+## The files that make a map
+
+A map on a page is one `div` element with the class `cartofile`:
+
+```html
+<div
+  class="cartofile"
+  data-map-definition="./config/maps/map-definition.json"
+  data-map-profile="./config/profiles/single-standalone.json"
+  data-feature-definition="./config/features/feature-definition.json"
+  aria-label="Interactive world map"
+></div>
+```
+
+| File | What it describes | Required |
+| --- | --- | --- |
+| Map definition (`config/maps/…`) | Base maps and overlays the reader can choose from | Yes |
+| Presentation profile (`config/profiles/…`) | Starting view, single or swipe layout, layers switched on at start, language | Yes |
+| Feature definition (`config/features/…`) | Your GeoJSON data, its symbols, legend and popups | No |
+| Popup templates (`config/features/popup-templates.html`) | What a popup shows for each kind of feature | With a feature definition |
+| GeoJSON data (`config/data/…`) | Your points, lines and areas | With a feature definition |
+
+Paths in `data-…` attributes are relative to the page. Paths inside a configuration file are relative to that
+file. Every file starts with a `$schema` line, so editors such as VS Code check it against the JSON Schema while
+you type.
+
+## Make your own map
+
+The quickest way is to change the example step by step and reload the page after each step.
+
+### 1. Put in your data
+
+Save your data as a GeoJSON `FeatureCollection` in `config/data/`, for example `config/data/trips.geojson`. Tools
+such as [geojson.io](https://geojson.io/) or [QGIS](https://qgis.org/) can create and convert GeoJSON. Coordinates
+must be longitude and latitude in WGS 84, which is the GeoJSON standard.
+
+Give every feature a property that says what kind of thing it is, because symbols are chosen by property values:
+
+```json
+{
+  "type": "Feature",
+  "id": "camp-1",
+  "geometry": { "type": "Point", "coordinates": [-98.5, 68.9] },
+  "properties": {
+    "category": "camp",
+    "title": { "en": "First camp", "cs": "První tábor" },
+    "description": { "en": "We stayed here for two nights." }
+  }
+}
+```
+
+A text can be a plain string or an object with one value per language. English (`en`) is required in such an
+object and is used when the reader's language is missing.
+
+### 2. Describe the layers
+
+In `config/features/feature-definition.json`, point the source to your file and describe each layer:
+
+```json
+{
+  "sources": [
+    { "id": "trips", "type": "geojson", "data": "../data/trips.geojson", "attribution": "Our field team" }
+  ],
+  "layers": [
+    {
+      "id": "camps",
+      "title": { "en": "Camps", "cs": "Tábory" },
+      "source": "trips",
+      "popupTemplate": "place-details",
+      "styles": [
+        {
+          "id": "camp",
+          "geometry": "Point",
+          "match": { "property": "category", "values": ["camp"] },
+          "style": { "type": "circle", "color": "#b83b27", "radius": 6, "strokeColor": "#ffffff", "strokeWidth": 2 }
+        }
+      ],
+      "legend": [{ "id": "camp-entry", "label": { "en": "Camp", "cs": "Tábor" }, "ruleId": "camp" }]
+    }
+  ]
+}
+```
+
+A feature appears on the map only when a style rule matches both its geometry and its property value. If a
+feature is missing, check the `match` values first.
+
+### 3. Write the popup
+
+`config/features/popup-templates.html` holds one `<template>` per popup. Values from the feature are written
+with double braces and are always shown as plain text:
+
+```html
+<template id="place-details">
+  <h3 class="feature-title">{{ properties.title | localized }}</h3>
+  <p v-if="exists(properties.description)">{{ properties.description | localized }}</p>
+</template>
+```
+
+The template language allows headings, paragraphs, bold and italic text, images, links, conditions and lists. It
+does not allow scripts, event handlers or HTML taken from the data. See the
+[configuration reference](configuration.md#feature-definition-v2) for everything it supports.
+
+### 4. Choose base maps and the starting view
+
+`config/maps/map-definition.json` lists the base maps and overlays. Remove those you do not need and add your own
+XYZ, WMS or WMTS services. Each layer needs an `attribution` that credits its provider, and you are responsible for
+following each provider's terms.
+
+`config/profiles/single-standalone.json` sets the starting view and which layers are on:
+
+```json
+{
+  "initialView": { "center": [-98.5, 68.9], "zoom": 5, "projection": "mercator" },
+  "initialMapState": { "base": "osm-standard", "overlays": [] },
+  "initialFeatureState": { "visible": ["camps"] }
+}
+```
+
+`center` is longitude and latitude. Add `"locale": "cs"` to show the interface in Czech regardless of the reader's
+browser.
+
+### 5. Check the result
+
+Reload the page. If something is wrong, the map shows a message that names the file and the exact setting, for
+example that `/initialFeatureState/visible/0` in the profile references an unknown feature layer.
+
+## Swipe comparison
+
+A swipe profile shows two sets of overlays and feature layers side by side over the same base map, with a divider
+the reader can drag or move with the arrow keys. The example `config/profiles/swipe-mercator.json` compares terrain
+shading with the plain base map. See [the configuration reference](configuration.md#presentation-profile-v2).
+
+## Embedding in your own page
+
+### On the same website
+
+Load the stylesheet and the script once, then add as many `cartofile` elements as you need. Give each map a height,
+because a map takes the size of its container:
+
+```html
+<link rel="stylesheet" href="/cartofile/assets/cartofile.css" />
+<script type="module" src="/cartofile/assets/cartofile.js"></script>
+
+<div
+  class="cartofile"
+  style="height: 480px"
+  data-map-definition="/cartofile/config/maps/map-definition.json"
+  data-map-profile="/cartofile/config/profiles/swipe-mercator.json"
+  data-feature-definition="/cartofile/config/features/feature-definition.json"
+  aria-label="Map of our field trips"
+></div>
+```
+
+`cartofile.js` and `cartofile.css` keep the same names in every release, so these lines do not change when you
+upgrade. Each map starts independently, and an error in one map does not stop the others.
+
+For maps inside long pages, set `"interactionMode": "cooperative"` in the profile. The page then scrolls normally,
+and the map zooms with Ctrl (⌘ on a Mac) and the mouse wheel, or moves with two fingers on a touch screen.
+
+### On another website
+
+The same lines work when CartoFile is hosted on a different domain from the page, as long as you use full
+addresses (`https://maps.example.org/cartofile/...`) and the server that hosts CartoFile allows other websites to
+load its files. Browsers check this with CORS headers. On Apache hosting with `mod_headers`, a `.htaccess` file in
+the `cartofile` folder can allow it:
+
+```apache
+<IfModule mod_headers.c>
+  Header set Access-Control-Allow-Origin "*"
+</IfModule>
+```
+
+GitHub Pages already sends this header.
+
+### From JavaScript
+
+Applications that create maps themselves can call `createMap(container, options)` from
+`src/runtime/createMap.ts`:
+
+```ts
+import { createMap } from './runtime/createMap'
+
+const map = createMap(document.querySelector('#map')!, {
+  mapDefinition: './config/maps/map-definition.json',
+  profile: './config/profiles/single-standalone.json',
+  featureDefinition: './config/features/feature-definition.json',
+})
+
+await map.ready
+// Later, when the map is removed from the page:
+map.dispose()
+```
+
+CartoFile is not published as an npm package yet, so this needs a copy of the source code.

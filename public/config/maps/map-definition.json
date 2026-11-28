@@ -1,0 +1,123 @@
+{
+  "$schema": "../../schemas/map-definition.v2.schema.json",
+  "schemaVersion": 2,
+  "id": "world-basemaps",
+  "defaultBase": "osm-standard",
+  "layers": [
+    {
+      "id": "osm-standard",
+      "title": {
+        "en": "OpenStreetMap",
+        "cs": "OpenStreetMap"
+      },
+      "role": "base",
+      "type": "raster-xyz",
+      "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "maxZoom": 19,
+      "attribution": "© OpenStreetMap contributors"
+    },
+    {
+      "id": "opentopomap",
+      "title": {
+        "en": "OpenTopoMap",
+        "cs": "OpenTopoMap"
+      },
+      "role": "base",
+      "type": "raster-xyz",
+      "tiles": ["https://a.tile.opentopomap.org/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "maxZoom": 17,
+      "attribution": "Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)"
+    },
+    {
+      "id": "nasa-blue-marble",
+      "title": {
+        "en": "NASA Blue Marble WMTS",
+        "cs": "NASA Blue Marble WMTS"
+      },
+      "role": "base",
+      "type": "raster-wmts",
+      "tiles": ["https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/wmts.cgi?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=BlueMarble_ShadedRelief&STYLE=default&TILEMATRIXSET=GoogleMapsCompatible_Level8&FORMAT=image%2Fjpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}"],
+      "tileSize": 256,
+      "maxZoom": 8,
+      "attribution": "NASA EOSDIS GIBS"
+    },
+    {
+      "id": "osm-muted",
+      "title": {
+        "en": "Muted OpenStreetMap",
+        "cs": "Tlumený OpenStreetMap"
+      },
+      "role": "base",
+      "type": "raster-xyz",
+      "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "maxZoom": 19,
+      "attribution": "© OpenStreetMap contributors",
+      "rendering": {
+        "saturation": -1,
+        "contrast": 0.1
+      }
+    },
+    {
+      "id": "terrain-hillshade",
+      "title": {
+        "en": "Terrain shading",
+        "cs": "Stínování terénu"
+      },
+      "role": "overlay",
+      "type": "hillshade",
+      "tiles": ["https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"],
+      "tileSize": 512,
+      "maxZoom": 12,
+      "encoding": "terrarium",
+      "attribution": "© Mapterhorn",
+      "rendering": {
+        "exaggeration": 0.5,
+        "shadowColor": "#473b24"
+      }
+    },
+    {
+      "id": "terrestris-topography-wms",
+      "title": {
+        "en": "Topography WMS",
+        "cs": "Topografie WMS"
+      },
+      "role": "overlay",
+      "type": "raster-wms",
+      "tiles": ["https://ows.terrestris.de/osm/service?service=WMS&request=GetMap&version=1.1.1&layers=TOPO-WMS&styles=&format=image%2Fpng&transparent=true&srs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}"],
+      "tileSize": 256,
+      "maxZoom": 18,
+      "attribution": "terrestris GmbH & Co. KG and map data providers"
+    },
+    {
+      "id": "nasa-blue-marble-overlay",
+      "title": {
+        "en": "NASA Blue Marble (semi-transparent)",
+        "cs": "NASA Blue Marble (poloprůhledná)"
+      },
+      "role": "overlay",
+      "type": "raster-wmts",
+      "tiles": ["https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/wmts.cgi?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=BlueMarble_ShadedRelief&STYLE=default&TILEMATRIXSET=GoogleMapsCompatible_Level8&FORMAT=image%2Fjpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}"],
+      "tileSize": 256,
+      "maxZoom": 8,
+      "attribution": "NASA EOSDIS GIBS",
+      "rendering": {
+        "opacity": 0.7
+      }
+    },
+    {
+      "id": "open-sea-map",
+      "title": {
+        "en": "OpenSeaMap",
+        "cs": "OpenSeaMap"
+      },
+      "role": "overlay",
+      "type": "raster-xyz",
+      "tiles": ["https://t1.openseamap.org/seamark/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "attribution": "© OpenSeaMap contributors, © OpenStreetMap contributors (CC-BY-SA)"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/presentation-profile.v2.schema.json",
+  "schemaVersion": 2,
+  "id": "point-editing",
+  "locale": "en",
+  "interactionMode": "direct",
+  "projectionSwitcher": true,
+  "initialView": {
+    "center": [10, 25],
+    "zoom": 1.6,
+    "projection": "mercator"
+  },
+  "mapPresentation": { "type": "single" },
+  "initialMapState": { "base": "osm-standard", "overlays": [] },
+  "initialFeatureState": { "visible": ["world-places", "world-lines", "world-lakes"] },
+  "editing": { "enabled": true, "featureLayers": ["world-places", "world-lines", "world-lakes"] }
+}

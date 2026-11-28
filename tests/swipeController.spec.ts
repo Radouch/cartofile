@@ -1,0 +1,156 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { createViewportController, viewportInstances } = vi.hoisted(() => {
+  type Camera = {
+    center: [number, number]
+    zoom: number
+    bearing: number
+    pitch: number
+  }
+  type Viewport = {
+    options: {
+      interactive: boolean
+      callbacks: {
+        onReady(): void
+        onWarning(warning: { kind: string; message: string }): void
+        onFatal(error: Error): void
+        onCameraChange?(camera: Camera): void
+      }
+    }
+    camera: Camera
+    getCamera: () => Camera
+    setCamera: ReturnType<typeof vi.fn>
+    resize: ReturnType<typeof vi.fn>
+    zoomIn: ReturnType<typeof vi.fn>
+    zoomOut: ReturnType<typeof vi.fn>
+    setProjection: ReturnType<typeof vi.fn>
+    setLayers: ReturnType<typeof vi.fn>
+    dispose: ReturnType<typeof vi.fn>
+  }
+
+  const viewportInstances: Viewport[] = []
+  const createViewportController = vi.fn((options: Viewport['options'] & { layers: unknown[] }) => {
+    const viewport: Viewport = {
+      options,
+      camera: { center: [20, 70], zoom: 6, bearing: 0, pitch: 0 },
+      getCamera: () => viewport.camera,
+      setCamera: vi.fn((camera: Camera) => {
+        viewport.camera = camera
+      }),
+      resize: vi.fn(),
+      zoomIn: vi.fn(),
+      zoomOut: vi.fn(),
+      setProjection: vi.fn(),
+      setLayers: vi.fn(),
+      dispose: vi.fn(),
+    }
+    viewportInstances.push(viewport)
+    return viewport
+  })
+
+  return { createViewportController, viewportInstances }
+})
+
+vi.mock('@/runtime/maplibre/viewportController', () => ({
+  createViewportController,
+}))
+
+import { createSwipeController } from '@/runtime/maplibre/swipeController'
+
+const layers = [
+  {
+    id: 'base',
+    title: 'Base',
+    role: 'base' as const,
+    type: 'raster-xyz' as const,
+    tiles: ['https://example.test/{z}/{x}/{y}.png'],
+    attribution: 'Example',
+  },
+]
+
+describe('swipe controller', () => {
+  beforeEach(() => {
+    viewportInstances.splice(0)
+    createViewportController.mockClear()
+  })
+
+  it('uses an interactive primary and reports readiness from it alone', () => {
+    const onReady = vi.fn()
+    const onWarning = vi.fn()
+    const onFatal = vi.fn()
+    const controller = createSwipeController({
+      primaryContainer: document.createElement('div'),
+      secondaryContainer: document.createElement('div'),
+      initialView: { center: [20, 70], zoom: 6, projection: 'globe' },
+      interactionMode: 'cooperative',
+      accessibleName: 'Swipe map',
+      primaryLayers: layers,
+      secondaryLayers: layers,
+      callbacks: { onReady, onWarning, onFatal },
+    })
+    const primary = viewportInstances[0]
+    const secondary = viewportInstances[1]
+    if (!primary || !secondary) throw new Error('Expected two viewport instances')
+
+    expect(createViewportController).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ interactive: true, layers }),
+    )
+    expect(createViewportController).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ interactive: false, layers }),
+    )
+
+    secondary.options.callbacks.onReady()
+    expect(onReady).not.toHaveBeenCalled()
+    primary.options.callbacks.onReady()
+    primary.options.callbacks.onReady()
+    expect(onReady).toHaveBeenCalledOnce()
+
+    secondary.options.callbacks.onFatal(new Error('Secondary unavailable'))
+    expect(onWarning).toHaveBeenCalledWith({ kind: 'map', message: 'Secondary unavailable' })
+    expect(onFatal).not.toHaveBeenCalled()
+
+    controller.dispose()
+  })
+
+  it('synchronizes primary camera changes and forwards controls and layer updates', () => {
+    const controller = createSwipeController({
+      primaryContainer: document.createElement('div'),
+      secondaryContainer: document.createElement('div'),
+      initialView: { center: [20, 70], zoom: 6, projection: 'globe' },
+      interactionMode: 'direct',
+      accessibleName: 'Swipe map',
+      primaryLayers: layers,
+      secondaryLayers: layers,
+      callbacks: { onReady: vi.fn(), onWarning: vi.fn(), onFatal: vi.fn() },
+    })
+    const primary = viewportInstances[0]
+    const secondary = viewportInstances[1]
+    if (!primary || !secondary) throw new Error('Expected two viewport instances')
+
+    const camera = { center: [4, -80] as [number, number], zoom: 7, bearing: 3, pitch: 0 }
+    primary.options.callbacks.onCameraChange?.(camera)
+    expect(secondary.setCamera).toHaveBeenCalledWith(camera)
+
+    controller.resize()
+    controller.zoomIn()
+    controller.zoomOut()
+    controller.setProjection('mercator')
+    controller.setLayers(layers, [{ ...layers[0], id: 'secondary' }])
+
+    expect(primary.resize).toHaveBeenCalledOnce()
+    expect(secondary.resize).toHaveBeenCalledOnce()
+    expect(primary.zoomIn).toHaveBeenCalledOnce()
+    expect(primary.zoomOut).toHaveBeenCalledOnce()
+    expect(primary.setProjection).toHaveBeenCalledWith('mercator')
+    expect(secondary.setProjection).toHaveBeenCalledWith('mercator')
+    expect(primary.setLayers).toHaveBeenCalledWith(layers)
+    expect(secondary.setLayers).toHaveBeenCalledWith([{ ...layers[0], id: 'secondary' }])
+    expect(secondary.setCamera).toHaveBeenCalled()
+
+    controller.dispose()
+    expect(primary.dispose).toHaveBeenCalledOnce()
+    expect(secondary.dispose).toHaveBeenCalledOnce()
+  })
+})

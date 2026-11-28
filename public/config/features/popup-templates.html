@@ -1,0 +1,22 @@
+<template id="place-details">
+  <h3 class="feature-title">{{ properties.title | localized }}</h3>
+  <p v-if="exists(properties.country)">{{ text("country") }}: {{ properties.country }}</p>
+  <p v-if="exists(properties.population)">{{ text("population") }}: {{ properties.population | number }}</p>
+  <p v-if="exists(properties.links)" class="feature-links-label"><strong>{{ text("related-links") }}</strong></p>
+  <ul v-if="exists(properties.links)" class="feature-links">
+    <li v-for="link in properties.links" class="feature-link-item">
+      <a :href="link.url" target="_blank" class="feature-link">{{ link.urlTitle }}</a>
+    </li>
+  </ul>
+</template>
+
+<template id="standard-details">
+  <h3 class="feature-title">{{ properties.title | localized }}</h3>
+  <div v-if="exists(properties.description)" class="feature-description">{{ properties.description | localized }}</div>
+  <p v-if="exists(properties.links)" class="feature-links-label"><strong>{{ text("related-links") }}</strong></p>
+  <ul v-if="exists(properties.links)" class="feature-links">
+    <li v-for="link in properties.links" class="feature-link-item">
+      <a :href="link.url" target="_blank" class="feature-link">{{ link.urlTitle }}</a>
+    </li>
+  </ul>
+</template>

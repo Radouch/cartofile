@@ -1,0 +1,212 @@
+{
+  "$schema": "../../schemas/feature-definition.v2.schema.json",
+  "schemaVersion": 2,
+  "id": "world-themes",
+  "sources": [
+    {
+      "id": "world-features",
+      "type": "geojson",
+      "data": "../data/world.geojson",
+      "attribution": "Made with Natural Earth"
+    }
+  ],
+  "popupTemplateBundle": "./popup-templates.html",
+  "popupTemplates": [
+    {
+      "id": "place-details",
+      "title": {
+        "field": "properties.title",
+        "format": "localized"
+      }
+    },
+    {
+      "id": "standard-details",
+      "title": {
+        "field": "properties.title",
+        "format": "localized"
+      }
+    }
+  ],
+  "popupLabels": [
+    {
+      "id": "country",
+      "value": {
+        "en": "Country",
+        "cs": "Země"
+      }
+    },
+    {
+      "id": "population",
+      "value": {
+        "en": "Population",
+        "cs": "Počet obyvatel"
+      }
+    },
+    {
+      "id": "related-links",
+      "value": {
+        "en": "Related links",
+        "cs": "Související odkazy"
+      }
+    }
+  ],
+  "layers": [
+    {
+      "id": "world-places",
+      "title": {
+        "en": "Capitals and large cities",
+        "cs": "Hlavní a velká města"
+      },
+      "source": "world-features",
+      "popupTemplate": "place-details",
+      "styles": [
+        {
+          "id": "capital",
+          "geometry": "Point",
+          "match": {
+            "property": "category",
+            "values": ["capital"]
+          },
+          "style": {
+            "type": "icon",
+            "image": "../../assets/feature-symbols/capital.svg",
+            "size": 0.5,
+            "anchor": "center",
+            "fallback": {
+              "type": "circle",
+              "color": "#b83b27",
+              "radius": 6,
+              "strokeColor": "#fffdf8",
+              "strokeWidth": 2
+            }
+          }
+        },
+        {
+          "id": "city",
+          "geometry": "Point",
+          "match": {
+            "property": "category",
+            "values": ["city"]
+          },
+          "style": {
+            "type": "circle",
+            "color": "#d7a21b",
+            "radius": 4.5,
+            "strokeColor": "#17231f",
+            "strokeWidth": 1.5
+          }
+        }
+      ],
+      "legend": [
+        {
+          "id": "capital-entry",
+          "label": {
+            "en": "National capital",
+            "cs": "Hlavní město státu"
+          },
+          "ruleId": "capital"
+        },
+        {
+          "id": "city-entry",
+          "label": {
+            "en": "Other large city",
+            "cs": "Jiné velké město"
+          },
+          "ruleId": "city"
+        }
+      ]
+    },
+    {
+      "id": "world-lines",
+      "title": {
+        "en": "Geographic lines",
+        "cs": "Zeměpisné linie"
+      },
+      "source": "world-features",
+      "popupTemplate": "standard-details",
+      "styles": [
+        {
+          "id": "circle-of-latitude",
+          "geometry": "LineString",
+          "match": {
+            "property": "category",
+            "values": ["circle-of-latitude"]
+          },
+          "style": {
+            "type": "line",
+            "color": "#216869",
+            "width": 2,
+            "dashArray": [3, 2]
+          }
+        },
+        {
+          "id": "date-line",
+          "geometry": "LineString",
+          "match": {
+            "property": "category",
+            "values": ["date-line"]
+          },
+          "style": {
+            "type": "line",
+            "color": "#8a3f9e",
+            "width": 2.5
+          }
+        }
+      ],
+      "legend": [
+        {
+          "id": "circle-of-latitude-entry",
+          "label": {
+            "en": "Equator, tropics and polar circles",
+            "cs": "Rovník, obratníky a polární kruhy"
+          },
+          "ruleId": "circle-of-latitude"
+        },
+        {
+          "id": "date-line-entry",
+          "label": {
+            "en": "International Date Line",
+            "cs": "Datová hranice"
+          },
+          "ruleId": "date-line"
+        }
+      ]
+    },
+    {
+      "id": "world-lakes",
+      "title": {
+        "en": "Large lakes",
+        "cs": "Velká jezera"
+      },
+      "source": "world-features",
+      "popupTemplate": "standard-details",
+      "styles": [
+        {
+          "id": "lake",
+          "geometry": "Polygon",
+          "match": {
+            "property": "category",
+            "values": ["lake"]
+          },
+          "style": {
+            "type": "fill",
+            "color": "#4f8fbf",
+            "opacity": 0.55,
+            "outlineColor": "#1f5c8a",
+            "outlineWidth": 1.5
+          }
+        }
+      ],
+      "legend": [
+        {
+          "id": "lake-entry",
+          "label": {
+            "en": "Lake",
+            "cs": "Jezero"
+          },
+          "ruleId": "lake"
+        }
+      ]
+    }
+  ]
+}

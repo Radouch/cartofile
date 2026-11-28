@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="CartoFile example: two maps embedded in an ordinary web page" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><path fill=%22%23d24b32%22 d=%22M3 5h26v22H3z%22/><path fill=%22white%22 d=%22M8 15h16v2H8z%22/></svg>" />
+    <link rel="stylesheet" href="/src/site.css" />
+    <title>CartoFile embedding example</title>
+  </head>
+  <body>
+    <main class="embedded-shell">
+      <article>
+        <p class="site-kicker">CartoFile</p>
+        <h1>Maps inside ordinary page content</h1>
+        <p>
+          Each map below is a single <code>div</code> element that points to its configuration files. The maps size
+          themselves from their containers and leave page scrolling to the page: hold Ctrl (⌘ on a Mac) to zoom
+          with the mouse wheel, and use two fingers to move a map on a touch screen. <a href="./">Back to the full-page example</a>.
+        </p>
+        <h2>Swipe comparison: terrain shading over the Himalayas</h2>
+        <div
+          class="cartofile embedded-map"
+          data-map-definition="./config/maps/map-definition.json"
+          data-map-profile="./config/profiles/swipe-mercator.json"
+          data-feature-definition="./config/features/feature-definition.json"
+          aria-label="Map of the Himalayas comparing terrain shading with the base map"
+        ></div>
+        <p>
+          Content between the maps scrolls normally. Each map is independent and loads its own configuration.
+        </p>
+        <h2>Swipe comparison on a globe</h2>
+        <div
+          class="cartofile embedded-map"
+          data-map-definition="./config/maps/map-definition.json"
+          data-map-profile="./config/profiles/swipe-globe.json"
+          data-feature-definition="./config/features/feature-definition.json"
+          aria-label="Globe comparing OpenStreetMap with NASA Blue Marble imagery"
+        ></div>
+        <p>Content continues below both maps.</p>
+      </article>
+    </main>
+    <script type="module" src="/src/cartofile.ts"></script>
+  </body>
+</html>

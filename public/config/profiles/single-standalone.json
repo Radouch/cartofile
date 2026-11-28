@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schemas/presentation-profile.v2.schema.json",
+  "schemaVersion": 2,
+  "id": "single-standalone",
+  "locale": "en",
+  "interactionMode": "direct",
+  "clickTolerance": 8,
+  "projectionSwitcher": true,
+  "initialView": {
+    "center": [10, 25],
+    "zoom": 1.6,
+    "projection": "mercator"
+  },
+  "mapPresentation": {
+    "type": "single"
+  },
+  "initialMapState": {
+    "base": "osm-muted",
+    "overlays": []
+  },
+  "initialFeatureState": {
+    "visible": ["world-lakes", "world-lines", "world-places"]
+  }
+}

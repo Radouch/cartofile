@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Feature editing (experimental) · CartoFile</title>
+  </head>
+  <body>
+    <main class="editing-demo">
+      <header class="editing-demo__header">
+        <h1>Feature editing</h1>
+        <div class="editing-demo__toolbar">
+          <label for="editing-workflow">Workflow</label>
+          <select id="editing-workflow" class="form-select form-select-sm">
+            <option value="local">Edit local GeoJSON</option>
+            <option value="proposal">Try a proposal</option>
+          </select>
+          <button type="button" id="open-geojson" class="btn btn-sm btn-outline-secondary">Open GeoJSON</button>
+          <input type="file" id="geojson-file" accept=".geojson,.json,application/geo+json,application/json" hidden />
+          <button type="button" id="download-geojson" class="btn btn-sm btn-outline-secondary" disabled>
+            Download GeoJSON
+          </button>
+        </div>
+        <p id="host-message" class="editing-demo__message" role="status" aria-live="polite"></p>
+      </header>
+      <div id="editing-map" class="editing-demo__map" aria-label="Editable world map"></div>
+    </main>
+    <script type="module" src="/src/examples/pointEditingDemo.ts"></script>
+  </body>
+</html>

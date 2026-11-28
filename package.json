@@ -1,0 +1,40 @@
+{
+  "name": "cartofile",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Interactive web maps composed from configuration files, for standalone pages and embedding.",
+  "license": "MPL-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Radouch/cartofile.git"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run validate:config && npm run validate:locales && vue-tsc -b && vite build",
+    "typecheck": "vue-tsc -b",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "validate:config": "vitest run tests/configurationFiles.spec.ts",
+    "validate:locales": "vitest run tests/localizationCatalog.spec.ts",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@vue/compiler-dom": "^3.5.41",
+    "ajv": "^8.20.0",
+    "bootstrap": "^5.3.8",
+    "maplibre-gl": "^6.0.0",
+    "terra-draw": "^1.40.0",
+    "terra-draw-maplibre-gl-adapter": "^1.5.0",
+    "vue": "^3.5.40"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "@vitejs/plugin-vue": "^6.0.8",
+    "jsdom": "^29.1.1",
+    "typescript": "~5.9.3",
+    "vite": "^8.1.5",
+    "vitest": "^4.1.10",
+    "vue-tsc": "^3.3.8"
+  }
+}

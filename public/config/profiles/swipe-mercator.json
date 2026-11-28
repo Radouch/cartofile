@@ -1,0 +1,39 @@
+{
+  "$schema": "../../schemas/presentation-profile.v2.schema.json",
+  "schemaVersion": 2,
+  "id": "swipe-mercator",
+  "locale": "en",
+  "interactionMode": "cooperative",
+  "projectionSwitcher": true,
+  "initialView": {
+    "center": [86.9, 28.2],
+    "zoom": 6,
+    "projection": "mercator"
+  },
+  "mapPresentation": {
+    "type": "swipe",
+    "left": {
+      "label": {
+        "en": "Terrain shading",
+        "cs": "Stínování terénu"
+      },
+      "overlays": ["terrain-hillshade"],
+      "featureLayers": ["world-places"]
+    },
+    "right": {
+      "label": {
+        "en": "Base map",
+        "cs": "Základní mapa"
+      },
+      "overlays": [],
+      "featureLayers": ["world-places", "world-lines"]
+    }
+  },
+  "initialMapState": {
+    "base": "osm-muted",
+    "overlays": ["terrain-hillshade"]
+  },
+  "initialFeatureState": {
+    "visible": ["world-places", "world-lines"]
+  }
+}
