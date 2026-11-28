@@ -94,7 +94,8 @@ Version 2 supports `raster-xyz`, `raster-wms`, `raster-wmts`, and DEM-backed
 - Raster rendering supports opacity, saturation, and contrast.
 - Hillshade supports encoding, color, illumination, and exaggeration settings.
 - Attribution is required and displayed as configured plain text; it is not
-  localized by the runtime.
+  localized by the runtime. The attribution line starts with a link to the
+  CartoFile project, followed by the providers of the displayed layers.
 - Unknown properties and invalid bounds, zoom ranges, or tile templates are
   rejected.
 
