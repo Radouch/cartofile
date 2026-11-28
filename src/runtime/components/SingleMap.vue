@@ -24,6 +24,7 @@ import type {
 } from '../types'
 import FeatureChooser from './FeatureChooser.vue'
 import FeaturePopup from './FeaturePopup.vue'
+import MapAttribution from './MapAttribution.vue'
 import MapLayerPanel from './MapLayerPanel.vue'
 import MapNavigationControls from './MapNavigationControls.vue'
 import PolarNoDataNote from './PolarNoDataNote.vue'
@@ -352,9 +353,7 @@ onBeforeUnmount(() => {
 
     <div class="map-presentation__bottom-info">
       <PolarNoDataNote v-if="status === 'ready' && currentProjection === 'globe'" :id="polarNoDataNoteId" />
-      <p class="map-presentation__attribution" :aria-label="localization.translate('map.attribution')">
-        {{ attributions.join(' · ') }}
-      </p>
+      <MapAttribution :attributions="attributions" :label="localization.translate('map.attribution')" />
     </div>
   </div>
 </template>

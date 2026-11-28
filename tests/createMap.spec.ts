@@ -244,6 +244,32 @@ describe('createMap', () => {
     expect(container.textContent).toContain('Standard provider')
   })
 
+  it('credits CartoFile before the layer providers in the attribution line', async () => {
+    const container = document.createElement('div')
+    const map = createMap(container, validOptions)
+
+    await expect(map.ready).resolves.toBeUndefined()
+    const attribution = container.querySelector('.map-presentation__attribution')
+    const credit = attribution?.querySelector('a')
+    expect(credit?.textContent).toBe('CartoFile')
+    expect(credit?.getAttribute('href')).toBe('https://github.com/Radouch/cartofile')
+    expect(credit?.getAttribute('target')).toBe('_blank')
+    expect(credit?.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(attribution?.textContent?.trim()).toMatch(/^CartoFile · Standard provider/)
+  })
+
+  it('credits CartoFile once in a swipe presentation', async () => {
+    loadPresentationProfile.mockResolvedValueOnce(swipeProfile)
+    const container = document.createElement('div')
+    const map = createMap(container, validOptions)
+
+    await expect(map.ready).resolves.toBeUndefined()
+    const attributions = container.querySelectorAll('.map-presentation__attribution')
+    expect(attributions).toHaveLength(1)
+    expect(attributions[0]?.querySelectorAll('a')).toHaveLength(1)
+    expect(attributions[0]?.textContent?.trim()).toMatch(/^CartoFile · /)
+  })
+
   it('passes the profile click tolerance to the map, and leaves the default when it is missing', async () => {
     loadPresentationProfile.mockResolvedValueOnce({ ...singleProfile, clickTolerance: 14 })
     const configured = createMap(document.createElement('div'), validOptions)
