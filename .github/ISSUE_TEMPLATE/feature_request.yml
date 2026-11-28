@@ -1,0 +1,16 @@
+name: Idea or feature request
+description: Suggest something CartoFile could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe the map or the situation, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: Optional. An idea of how it could look in the map or in the configuration.

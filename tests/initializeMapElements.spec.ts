@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { createMap } = vi.hoisted(() => ({ createMap: vi.fn() }))
+
+vi.mock('@/runtime/createMap', () => ({ createMap }))
+
+import { initializeMapElements } from '@/initializeMapElements'
+
+describe('initializeMapElements', () => {
+  beforeEach(() => {
+    createMap.mockReset().mockImplementation(() => ({
+      ready: Promise.resolve(),
+      dispose: vi.fn(),
+    }))
+  })
+
+  it('initializes every element with its own profile', () => {
+    const root = document.createElement('div')
+    root.innerHTML = `
+      <div class="cartofile" data-map-definition="./map.json" data-map-profile="./first.json"></div>
+      <div class="cartofile" data-map-definition="./map.json" data-map-profile="./second.json"></div>
+    `
+
+    const maps = initializeMapElements(root)
+
+    expect(maps).toHaveLength(2)
+    expect(createMap).toHaveBeenNthCalledWith(1, root.children[0], {
+      mapDefinition: './map.json',
+      profile: './first.json',
+    })
+    expect(createMap).toHaveBeenNthCalledWith(2, root.children[1], {
+      mapDefinition: './map.json',
+      profile: './second.json',
+    })
+  })
+
+  it('keeps a missing profile local to its container', () => {
+    const root = document.createElement('div')
+    root.innerHTML = `
+      <div class="cartofile" data-map-definition="./map.json"></div>
+      <div class="cartofile" data-map-definition="./map.json" data-map-profile="./valid.json"></div>
+    `
+
+    const maps = initializeMapElements(root)
+
+    expect(maps).toHaveLength(1)
+    expect(root.children[0]?.textContent).toContain('Map profile attribute is missing')
+    expect(root.children[0]?.querySelector('[role="alert"]')).not.toBeNull()
+    expect(createMap).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a synchronous initialization failure local to one map', () => {
+    createMap
+      .mockImplementationOnce(() => {
+        throw new Error('Invalid profile URL')
+      })
+      .mockImplementationOnce(() => ({ ready: Promise.resolve(), dispose: vi.fn() }))
+    const root = document.createElement('div')
+    root.innerHTML = `
+      <div class="cartofile" data-map-definition="map" data-map-profile="bad"></div>
+      <div class="cartofile" data-map-definition="map" data-map-profile="good"></div>
+    `
+
+    const maps = initializeMapElements(root)
+
+    expect(maps).toHaveLength(1)
+    expect(root.children[0]?.textContent).toContain('Invalid profile URL')
+    expect(createMap).toHaveBeenCalledTimes(2)
+  })
+
+  it('is a no-op when the page has no map elements', () => {
+    const maps = initializeMapElements(document.createElement('div'))
+
+    expect(maps).toEqual([])
+    expect(createMap).not.toHaveBeenCalled()
+  })
+
+  it('keeps a missing map definition local to its container', () => {
+    const root = document.createElement('div')
+    root.innerHTML = '<div class="cartofile" data-map-profile="./profile.json"></div>'
+
+    expect(initializeMapElements(root)).toEqual([])
+    expect(root.textContent).toContain('Map definition attribute is missing')
+    expect(createMap).not.toHaveBeenCalled()
+  })
+})
