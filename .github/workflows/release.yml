@@ -1,7 +1,8 @@
 name: Release
 
 # A version tag (for example v0.2.0) builds the site, attaches a zip to a GitHub release and publishes the
-# example on GitHub Pages. Running the workflow by hand only republishes GitHub Pages.
+# example on GitHub Pages. Running the workflow by hand only republishes GitHub Pages. The release does not
+# depend on GitHub Pages, so it is created even when Pages is not enabled.
 on:
   push:
     tags: ['v*.*.*']
@@ -17,8 +18,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -38,13 +39,12 @@ jobs:
           mkdir -p release
           cp -R dist release/cartofile
           cp LICENSE release/cartofile/LICENSE
-          (cd release && zip -qr "../cartofile-${GITHUB_REF_NAME}.zip" cartofile)
-      - uses: actions/upload-artifact@v4
+          (cd release && zip -qr "../cartofile-${GITHUB_REF_NAME//\//-}.zip" cartofile)
+      - uses: actions/upload-artifact@v7
         with:
           name: release-zip
           path: cartofile-*.zip
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
@@ -59,7 +59,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   release:
     needs: build
@@ -68,7 +68,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-zip
       - name: Create the GitHub release
