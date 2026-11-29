@@ -1,6 +1,6 @@
 {
-  "$schema": "../../schemas/presentation-profile.v2.schema.json",
-  "schemaVersion": 2,
+  "$schema": "../../schemas/presentation-profile.v3.schema.json",
+  "schemaVersion": 3,
   "id": "swipe-mercator",
   "locale": "en",
   "interactionMode": "cooperative",
@@ -10,30 +10,34 @@
     "zoom": 6,
     "projection": "mercator"
   },
-  "mapPresentation": {
-    "type": "swipe",
-    "left": {
-      "label": {
-        "en": "Terrain shading",
-        "cs": "Stínování terénu"
-      },
-      "overlays": ["terrain-hillshade"],
-      "featureLayers": ["world-places"]
-    },
-    "right": {
-      "label": {
-        "en": "Base map",
-        "cs": "Základní mapa"
-      },
-      "overlays": [],
-      "featureLayers": ["world-places", "world-lines"]
-    }
-  },
   "initialMapState": {
     "base": "osm-muted",
     "overlays": ["terrain-hillshade"]
   },
   "initialFeatureState": {
-    "visible": ["world-places", "world-lines"]
+    "visible": ["world-places"]
+  },
+  "widgets": {
+    "swipe": {
+      "enabled": true,
+      "initiallyActive": true,
+      "initialPosition": 50,
+      "allowLayerSelection": true,
+      "left": {
+        "label": {
+          "en": "Terrain shading",
+          "cs": "Stínování terénu"
+        }
+      },
+      "right": {
+        "label": {
+          "en": "Base map",
+          "cs": "Základní mapa"
+        },
+        "base": "osm-muted",
+        "overlays": [],
+        "featureLayers": ["world-places", "world-lines"]
+      }
+    }
   }
 }

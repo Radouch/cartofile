@@ -25,6 +25,8 @@ const { createViewportController, viewportInstances } = vi.hoisted(() => {
     zoomOut: ReturnType<typeof vi.fn>
     setProjection: ReturnType<typeof vi.fn>
     setLayers: ReturnType<typeof vi.fn>
+    setEditVisuals: ReturnType<typeof vi.fn>
+    refreshEditableData: ReturnType<typeof vi.fn>
     dispose: ReturnType<typeof vi.fn>
   }
 
@@ -42,6 +44,8 @@ const { createViewportController, viewportInstances } = vi.hoisted(() => {
       zoomOut: vi.fn(),
       setProjection: vi.fn(),
       setLayers: vi.fn(),
+      setEditVisuals: vi.fn(),
+      refreshEditableData: vi.fn(),
       dispose: vi.fn(),
     }
     viewportInstances.push(viewport)
@@ -152,5 +156,55 @@ describe('swipe controller', () => {
     controller.dispose()
     expect(primary.dispose).toHaveBeenCalledOnce()
     expect(secondary.dispose).toHaveBeenCalledOnce()
+  })
+
+  it('attaches and detaches the secondary viewport lazily while syncing camera, projection, and editing visuals', () => {
+    const controller = createSwipeController({
+      primaryContainer: document.createElement('div'),
+      initialView: { center: [10, 50], zoom: 4, projection: 'mercator' },
+      interactionMode: 'direct',
+      accessibleName: 'Map',
+      primaryLayers: layers,
+      callbacks: { onReady: vi.fn(), onWarning: vi.fn(), onFatal: vi.fn() },
+    })
+
+    expect(viewportInstances).toHaveLength(1)
+    const primary = viewportInstances[0]!
+    primary.camera = { center: [14.4, 50.1], zoom: 9, bearing: 0, pitch: 0 }
+    controller.setProjection('globe')
+    controller.setEditVisuals({
+      position: [14.4, 50.1],
+      draggable: true,
+      shape: { kind: 'LineString', vertices: [[14, 50], [15, 51]], interactive: true },
+    })
+
+    controller.attachSecondary(document.createElement('div'), [{ ...layers[0]!, id: 'right-base' }], true)
+    expect(viewportInstances).toHaveLength(2)
+    const secondary = viewportInstances[1]!
+
+    expect(createViewportController).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        interactive: false,
+        initialView: { center: [14.4, 50.1], zoom: 9, projection: 'globe' },
+      }),
+    )
+    expect(secondary.setCamera).toHaveBeenCalledWith(primary.camera)
+    expect(secondary.setEditVisuals).toHaveBeenCalledWith(
+      expect.objectContaining({
+        draggable: false,
+        shape: expect.objectContaining({ interactive: false }),
+      }),
+    )
+
+    controller.refreshEditableData()
+    expect(primary.refreshEditableData).toHaveBeenCalledOnce()
+    expect(secondary.refreshEditableData).toHaveBeenCalledOnce()
+
+    controller.detachSecondary()
+    expect(secondary.dispose).toHaveBeenCalledOnce()
+
+    controller.dispose()
+    expect(primary.dispose).toHaveBeenCalledOnce()
   })
 })

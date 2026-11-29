@@ -62,7 +62,7 @@
 
 .map-presentation__label-clip,
 .map-presentation__zoom,
-.map-presentation__projection,
+.map-presentation__bottom-left,
 .map-presentation__controls,
 .map-presentation__status,
 .map-presentation__warning,
@@ -101,6 +101,14 @@
 
 .map-presentation__label--right {
   right: 0.75rem;
+}
+
+.map-presentation--has-editing .map-presentation__label--right {
+  right: 9.5rem;
+}
+
+.map-presentation--editing .map-presentation__label-clip {
+  display: none;
 }
 
 .map-presentation__controls {
@@ -424,20 +432,213 @@
 .map-presentation__warning-close:focus-visible,
 .map-layer-toggle:focus-visible,
 .map-layer-sheet__close:focus-visible,
+.map-swipe-toggle:focus-visible,
+.map-swipe-panel__turn-off:focus-visible,
+.map-swipe-panel__close:focus-visible,
+.map-swipe-panel__tab:focus-visible,
 .swipe-divider:focus-visible {
   outline: 3px solid #0a66c2;
   outline-offset: 2px;
 }
 
-.map-presentation__projection {
+.map-presentation__bottom-left {
   position: absolute;
   bottom: 1.75rem;
   left: 0.75rem;
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  max-width: calc(100% - 1.5rem);
+}
+
+.map-presentation__projection {
   display: flex;
   overflow: hidden;
   border: 1px solid rgb(23 35 31 / 25%);
   border-radius: 0.25rem;
   box-shadow: 0 1px 4px rgb(23 35 31 / 18%);
+}
+
+.map-swipe-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid rgb(23 35 31 / 25%);
+  border-radius: 0.25rem;
+  background: var(--map-paper);
+  box-shadow: 0 1px 4px rgb(23 35 31 / 18%);
+  color: var(--map-ink);
+  font: 750 0.78rem/1 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.map-swipe-toggle:hover:not(:disabled) {
+  background: #f0eee8;
+}
+
+.map-swipe-toggle.is-active {
+  border-color: var(--map-ink);
+  background: var(--map-ink);
+  color: var(--map-paper);
+}
+
+.map-swipe-toggle.is-active:hover:not(:disabled) {
+  background: #23332d;
+}
+
+.map-swipe-toggle:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.map-swipe-toggle__icon {
+  width: 1rem;
+  height: 1rem;
+  fill: currentColor;
+  flex: 0 0 auto;
+}
+
+.map-swipe-panel {
+  position: absolute;
+  z-index: 5;
+  bottom: 5rem;
+  left: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  width: min(19.5rem, calc(100% - 1.5rem));
+  max-height: min(26rem, calc(100% - 8.5rem));
+  border: 1px solid rgb(23 35 31 / 25%);
+  border-radius: 0.35rem;
+  background: var(--map-paper);
+  box-shadow: 0 4px 16px rgb(23 35 31 / 22%);
+  color: var(--map-ink);
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.map-presentation--polar .map-swipe-panel {
+  bottom: 6.5rem;
+}
+
+.map-swipe-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem 0.5rem 0.75rem;
+  border-bottom: 1px solid rgb(23 35 31 / 16%);
+}
+
+.map-swipe-panel__title {
+  margin: 0;
+  font: 750 0.82rem/1.2 system-ui, sans-serif;
+}
+
+.map-swipe-panel__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.map-swipe-panel__turn-off {
+  min-height: 2.25rem;
+  padding: 0 0.6rem;
+  border: 1px solid rgb(23 35 31 / 24%);
+  border-radius: 0.2rem;
+  background: #f3f1eb;
+  color: var(--map-ink);
+  font: 700 0.74rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.map-swipe-panel__turn-off:hover:not(:disabled) {
+  background: #e7e3d8;
+}
+
+.map-swipe-panel__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0;
+  border: 1px solid rgb(23 35 31 / 18%);
+  border-radius: 0.2rem;
+  background: transparent;
+  color: var(--map-ink);
+  cursor: pointer;
+}
+
+.map-swipe-panel__close:hover {
+  background: #f0eee8;
+}
+
+.map-swipe-panel__close svg {
+  width: 1rem;
+  height: 1rem;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.map-swipe-panel__tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid rgb(23 35 31 / 16%);
+  background: #f3f1eb;
+}
+
+.map-swipe-panel__tab {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--map-ink);
+  font: 700 0.78rem/1.2 system-ui, sans-serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.map-swipe-panel__tab + .map-swipe-panel__tab {
+  border-left: 1px solid rgb(23 35 31 / 14%);
+}
+
+.map-swipe-panel__tab[aria-selected='true'] {
+  border-bottom-color: var(--map-accent);
+  background: var(--map-paper);
+}
+
+.map-swipe-panel__body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem 0.75rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.map-swipe-panel__section {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.map-swipe-panel__section-title {
+  margin: 0;
+  color: #46544f;
+  font: 750 0.72rem/1.2 system-ui, sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.map-swipe-panel__choices,
+.map-swipe-panel__list {
+  display: grid;
+  gap: 0.3rem;
 }
 
 .map-presentation__projection button {
@@ -571,7 +772,7 @@
   background: #b8c2cc;
 }
 
-.map-presentation--polar .map-presentation__projection {
+.map-presentation--polar .map-presentation__bottom-left {
   bottom: 3.25rem;
 }
 
@@ -931,11 +1132,11 @@
     left: 0.5rem;
   }
 
-  .map-presentation__projection {
+  .map-presentation__bottom-left {
     left: 0.5rem;
   }
 
-  .map-presentation--polar .map-presentation__projection {
+  .map-presentation--polar .map-presentation__bottom-left {
     bottom: 6.25rem;
   }
 
@@ -1002,6 +1203,21 @@
 
   .map-presentation__controls.is-sheet-open .map-control__body {
     max-height: none;
+  }
+
+  .map-swipe-panel,
+  .map-presentation--polar .map-swipe-panel {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: min(70%, 32rem);
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 0.75rem 0.75rem 0 0;
+    box-shadow: 0 -4px 18px rgb(23 35 31 / 22%);
   }
 }
 

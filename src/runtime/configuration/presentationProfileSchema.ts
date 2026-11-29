@@ -33,53 +33,61 @@ const localizedTextValueSchema = {
   ],
 } as const
 
-const swipeSideSchema = {
+const swipeWidgetSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['label', 'overlays'],
+  required: ['enabled'],
   properties: {
-    label: {
-      ...localizedTextValueSchema,
+    enabled: {
+      type: 'boolean',
     },
-    overlays: {
-      type: 'array',
-      items: layerIdSchema,
-      uniqueItems: true,
+    initiallyActive: {
+      type: 'boolean',
     },
-    featureLayers: {
-      type: 'array',
-      items: layerIdSchema,
-      uniqueItems: true,
+    initialPosition: {
+      type: 'number',
+      minimum: 0,
+      maximum: 100,
+    },
+    allowLayerSelection: {
+      type: 'boolean',
+    },
+    left: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        label: {
+          ...localizedTextValueSchema,
+        },
+      },
+    },
+    right: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        label: {
+          ...localizedTextValueSchema,
+        },
+        base: layerIdSchema,
+        overlays: {
+          type: 'array',
+          items: layerIdSchema,
+          uniqueItems: true,
+        },
+        featureLayers: {
+          type: 'array',
+          items: layerIdSchema,
+          uniqueItems: true,
+        },
+      },
     },
   },
 } as const
 
-const mapPresentationSchema = {
-  type: 'object',
-  oneOf: [
-    {
-      additionalProperties: false,
-      required: ['type'],
-      properties: {
-        type: { const: 'single' },
-      },
-    },
-    {
-      additionalProperties: false,
-      required: ['type', 'left', 'right'],
-      properties: {
-        type: { const: 'swipe' },
-        left: swipeSideSchema,
-        right: swipeSideSchema,
-      },
-    },
-  ],
-} as const
-
 export const presentationProfileSchema = {
   $schema: 'http://json-schema.org/draft-07/schema#',
-  $id: 'presentation-profile.v2.schema.json',
-  title: 'CartoFile presentation profile v2',
+  $id: 'presentation-profile.v3.schema.json',
+  title: 'CartoFile presentation profile v3',
   definitions: {
     localizedText: localizedTextSchema,
   },
@@ -91,7 +99,6 @@ export const presentationProfileSchema = {
     'interactionMode',
     'projectionSwitcher',
     'initialView',
-    'mapPresentation',
     'initialMapState',
   ],
   properties: {
@@ -100,7 +107,7 @@ export const presentationProfileSchema = {
       minLength: 1,
     },
     schemaVersion: {
-      const: 2,
+      const: 3,
     },
     id: {
       type: 'string',
@@ -184,7 +191,6 @@ export const presentationProfileSchema = {
         },
       ],
     },
-    mapPresentation: mapPresentationSchema,
     initialMapState: {
       type: 'object',
       additionalProperties: false,
@@ -208,6 +214,13 @@ export const presentationProfileSchema = {
           items: layerIdSchema,
           uniqueItems: true,
         },
+      },
+    },
+    widgets: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        swipe: swipeWidgetSchema,
       },
     },
     editing: {

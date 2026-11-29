@@ -20,7 +20,7 @@ A map on a page is one `div` element with the class `cartofile`:
 | File | What it describes | Required |
 | --- | --- | --- |
 | Map definition (`config/maps/…`) | Base maps and overlays the reader can choose from | Yes |
-| Presentation profile (`config/profiles/…`) | Starting view, single or swipe layout, layers switched on at start, language | Yes |
+| Presentation profile (`config/profiles/…`) | Starting view, layers switched on at start, optional widgets (such as swipe), language | Yes |
 | Feature definition (`config/features/…`) | Your GeoJSON data, its symbols, legend and popups | No |
 | Popup templates (`config/features/popup-templates.html`) | What a popup shows for each kind of feature | With a feature definition |
 | GeoJSON data (`config/data/…`) | Your points, lines and areas | With a feature definition |
@@ -131,9 +131,12 @@ example that `/initialFeatureState/visible/0` in the profile references an unkno
 
 ## Swipe comparison
 
-A swipe profile shows two sets of overlays and feature layers side by side over the same base map, with a divider
-the reader can drag or move with the arrow keys. The example `config/profiles/swipe-mercator.json` compares terrain
-shading with the plain base map. See [the configuration reference](configuration.md#presentation-profile-v2).
+Enable the `swipe` widget in a presentation profile to show a **Swipe** button in the bottom-left corner next to the
+2D/3D switcher. Readers can turn comparison on or off, drag the vertical divider (or move it with the arrow keys), and
+choose different basemaps, overlays, and feature layers for each side. Profiles can also start with swipe active—for
+example `config/profiles/swipe-mercator.json` compares terrain shading with the base map, and
+`config/profiles/swipe-globe.json` compares OpenStreetMap with NASA Blue Marble on a globe. See
+[the configuration reference](configuration.md#presentation-profile-v3).
 
 ## Embedding in your own page
 

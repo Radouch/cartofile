@@ -154,7 +154,21 @@
     "navigation.mercator": "Show 2D Mercator map",
     "navigation.globe": "Show 3D globe",
     "swipe.divider": "Swipe divider",
-    "swipe.valueText": "{leftPercent} {leftLabel}, {rightPercent} {rightLabel}"
+    "swipe.valueText": "{leftPercent} {leftLabel}, {rightPercent} {rightLabel}",
+    "swipe.button": "Swipe",
+    "swipe.open": "Swipe comparison",
+    "swipe.panelLabel": "Swipe comparison settings",
+    "swipe.hidePanel": "Hide swipe settings",
+    "swipe.turnOff": "Turn off",
+    "swipe.turnOffLabel": "Turn off swipe comparison",
+    "swipe.sidesLabel": "Swipe side",
+    "swipe.left": "Left",
+    "swipe.right": "Right",
+    "swipe.basemaps": "Basemap",
+    "swipe.overlays": "Overlays",
+    "swipe.features": "Feature layers",
+    "swipe.noOverlays": "No overlay layers configured.",
+    "swipe.noFeatures": "No feature layers configured."
   },
   "maplibre": {
     "CooperativeGesturesHandler.WindowsHelpText": "Use Ctrl + scroll to zoom the map",

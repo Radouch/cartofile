@@ -154,7 +154,21 @@
     "navigation.mercator": "Zobrazit 2D Mercatorovu mapu",
     "navigation.globe": "Zobrazit 3D glóbus",
     "swipe.divider": "Oddělovací lišta porovnání",
-    "swipe.valueText": "{leftPercent} {leftLabel}, {rightPercent} {rightLabel}"
+    "swipe.valueText": "{leftPercent} {leftLabel}, {rightPercent} {rightLabel}",
+    "swipe.button": "Porovnání",
+    "swipe.open": "Porovnání map",
+    "swipe.panelLabel": "Nastavení porovnání map",
+    "swipe.hidePanel": "Skrýt nastavení porovnání",
+    "swipe.turnOff": "Vypnout",
+    "swipe.turnOffLabel": "Vypnout porovnání map",
+    "swipe.sidesLabel": "Strana porovnání",
+    "swipe.left": "Vlevo",
+    "swipe.right": "Vpravo",
+    "swipe.basemaps": "Podkladová mapa",
+    "swipe.overlays": "Překryvné vrstvy",
+    "swipe.features": "Tematické vrstvy",
+    "swipe.noOverlays": "Nejsou nakonfigurovány žádné překryvné vrstvy.",
+    "swipe.noFeatures": "Nejsou nakonfigurovány žádné tematické vrstvy."
   },
   "maplibre": {
     "CooperativeGesturesHandler.WindowsHelpText": "Pro přiblížení mapy použijte Ctrl + kolečko myši",

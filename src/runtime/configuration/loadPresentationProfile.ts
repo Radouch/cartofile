@@ -1,12 +1,12 @@
 import Ajv, { type ErrorObject } from 'ajv'
 
-import type { PresentationProfileV2 } from '../types'
+import type { PresentationProfileV3 } from '../types'
 import { getInvalidLocalizedTextLocale } from '../localization/configuration'
 import { isValidLocale } from '../localization/locale'
 import { presentationProfileSchema } from './presentationProfileSchema'
 
 const ajv = new Ajv({ allErrors: true, strict: true })
-const validateProfile = ajv.compile<PresentationProfileV2>(presentationProfileSchema)
+const validateProfile = ajv.compile<PresentationProfileV3>(presentationProfileSchema)
 
 export class ProfileConfigurationError extends Error {
   constructor(
@@ -23,7 +23,7 @@ export class ProfileConfigurationError extends Error {
 export async function loadPresentationProfile(
   resource: string | URL,
   options: { baseUrl?: string | URL; signal?: AbortSignal } = {},
-): Promise<PresentationProfileV2> {
+): Promise<PresentationProfileV3> {
   const resourceUrl = resolveResourceUrl(resource, options.baseUrl)
   let response: Response
 
@@ -60,24 +60,35 @@ export async function loadPresentationProfile(
     )
   }
 
-  validateProfileLocale(profile, resourceUrl)
+  validateProfileSemantics(profile, resourceUrl)
 
   return profile
 }
 
-function validateProfileLocale(profile: PresentationProfileV2, resourceUrl: string): void {
+function validateProfileSemantics(profile: PresentationProfileV3, resourceUrl: string): void {
   if (profile.locale !== undefined && !isValidLocale(profile.locale)) {
     throw new ProfileConfigurationError(resourceUrl, '/locale', 'must be a valid locale tag')
   }
 
-  if (profile.mapPresentation.type !== 'swipe') return
+  const swipe = profile.widgets?.swipe
+  if (!swipe) return
+
+  if (!swipe.enabled && swipe.initiallyActive) {
+    throw new ProfileConfigurationError(
+      resourceUrl,
+      '/widgets/swipe/initiallyActive',
+      'cannot be true when the swipe widget is disabled',
+    )
+  }
 
   for (const side of ['left', 'right'] as const) {
-    const invalidLabelLocale = getInvalidLocalizedTextLocale(profile.mapPresentation[side].label)
+    const label = swipe[side]?.label
+    if (label === undefined) continue
+    const invalidLabelLocale = getInvalidLocalizedTextLocale(label)
     if (invalidLabelLocale) {
       throw new ProfileConfigurationError(
         resourceUrl,
-        `/mapPresentation/${side}/label/${invalidLabelLocale}`,
+        `/widgets/swipe/${side}/label/${invalidLabelLocale}`,
         'must be a valid locale tag',
       )
     }

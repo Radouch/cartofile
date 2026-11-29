@@ -29,13 +29,12 @@ import {
 } from '../configuration/resolveMapState'
 import type {
   MapDefinitionV2,
-  PresentationProfileV2,
+  PresentationProfileV3,
   ResolvedFeatureDefinitionV2,
   ResolvedFeatureLayerV2,
   ResolvedMapLayerV2,
 } from '../types'
-import SingleMap from './SingleMap.vue'
-import SwipeMap from './SwipeMap.vue'
+import InteractiveMap from './InteractiveMap.vue'
 
 const props = defineProps<{
   mapDefinitionResource: string
@@ -49,7 +48,7 @@ const props = defineProps<{
   onFatal: (error: Error) => void
 }>()
 
-const profile = ref<PresentationProfileV2>()
+const profile = ref<PresentationProfileV3>()
 const mapDefinition = ref<MapDefinitionV2>()
 const layers = ref<readonly ResolvedMapLayerV2[]>([])
 const featureDefinition = ref<ResolvedFeatureDefinitionV2>()
@@ -154,8 +153,8 @@ onBeforeUnmount(() => {
     :lang="localization.effectiveLocale"
     :aria-busy="!profile && !errorMessage"
   >
-    <SingleMap
-      v-if="profile && mapDefinition && mapState && composition?.presentation === 'single'"
+    <InteractiveMap
+      v-if="profile && mapDefinition && mapState && composition"
       :initial-view="profile.initialView"
       :interaction-mode="profile.interactionMode"
       :click-tolerance="profile.clickTolerance"
@@ -167,26 +166,6 @@ onBeforeUnmount(() => {
       :editor="editor"
       :editing-requested="profile.editing?.enabled"
       :editing-error="editingError"
-      :accessible-name="runtimeAccessibleName()"
-      :on-ready="onReady"
-      :on-fatal="onFatal"
-    />
-    <SwipeMap
-      v-else-if="
-        profile &&
-        mapDefinition &&
-        mapState &&
-        composition?.presentation === 'swipe' &&
-        composition.swipe
-      "
-      :initial-view="profile.initialView"
-      :interaction-mode="profile.interactionMode"
-      :click-tolerance="profile.clickTolerance"
-      :projection-switcher="profile.projectionSwitcher"
-      :layers="layers"
-      :feature-layers="featureLayers"
-      :composition="composition"
-      :state-store="mapState"
       :accessible-name="runtimeAccessibleName()"
       :on-ready="onReady"
       :on-fatal="onFatal"

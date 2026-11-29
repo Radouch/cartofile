@@ -15,12 +15,12 @@ import { resolveMapComposition } from '@/runtime/configuration/resolveMapState'
 import type {
   FeatureDefinitionV2,
   MapDefinitionV2,
-  PresentationProfileV2,
+  PresentationProfileV3,
   ResolvedFeatureDefinitionV2,
 } from '@/runtime/types'
 
 const profileSchemaPath = fileURLToPath(
-  new URL('../public/schemas/presentation-profile.v2.schema.json', import.meta.url),
+  new URL('../public/schemas/presentation-profile.v3.schema.json', import.meta.url),
 )
 const mapSchemaPath = fileURLToPath(
   new URL('../public/schemas/map-definition.v2.schema.json', import.meta.url),
@@ -96,16 +96,18 @@ describe('checked-in v2 configuration', () => {
     const profileFiles = (await readdir(profilesDirectory)).filter((file) => file.endsWith('.json'))
 
     for (const profileFile of profileFiles) {
-      const profile = (await readJson(`${profilesDirectory}/${profileFile}`)) as PresentationProfileV2
+      const profile = (await readJson(`${profilesDirectory}/${profileFile}`)) as PresentationProfileV3
       expect(() => resolveMapComposition(definition, profile, profileFile, 'en', featureDefinition)).not.toThrow()
     }
   })
 
-  it('rejects v1 feature resources rather than silently reinterpreting them', () => {
+  it('rejects outdated profile and feature schema versions', () => {
     const validateFeature = new Ajv({ allErrors: true, strict: true }).compile(featureDefinitionSchema)
+    const validateProfile = new Ajv({ allErrors: true, strict: true }).compile(presentationProfileSchema)
 
     expect(validateFeature({ schemaVersion: 1 })).toBe(false)
     expect(validateFeature({ schemaVersion: 2 })).toBe(false)
+    expect(validateProfile({ schemaVersion: 2 })).toBe(false)
   })
 })
 
