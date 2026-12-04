@@ -314,7 +314,7 @@ describe('createMap', () => {
     expect(container.querySelector('.map-runtime-root')?.getAttribute('lang')).toBe('cs')
     expect(container.textContent).toContain('Podkladová mapa')
     expect(container.textContent).toContain('Překryvné vrstvy')
-    expect(container.textContent).toContain('Levý pohled')
+    expect(container.querySelector('[role="separator"]')?.getAttribute('aria-valuetext')).toContain('Levý pohled')
     expect(container.textContent).toContain('Snímky')
     expect(container.textContent).toContain('Šedé polární oblasti')
     expect(createViewportController).toHaveBeenCalledWith(
@@ -352,8 +352,8 @@ describe('createMap', () => {
         }),
       }),
     )
-    expect(container.textContent).toContain('Left view')
-    expect(container.textContent).toContain('Right view')
+    expect(container.textContent).not.toContain('Left view')
+    expect(container.textContent).not.toContain('Right view')
     expect(container.querySelector('[aria-hidden="true"][inert]')).not.toBeNull()
   })
 

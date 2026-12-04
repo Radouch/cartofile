@@ -19,6 +19,7 @@
     "visible": ["world-lakes", "world-lines", "world-places"]
   },
   "widgets": {
+    "measurement": true,
     "swipe": {
       "enabled": true,
       "initiallyActive": false,

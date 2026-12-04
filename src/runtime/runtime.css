@@ -60,7 +60,6 @@
   pointer-events: auto;
 }
 
-.map-presentation__label-clip,
 .map-presentation__zoom,
 .map-presentation__bottom-left,
 .map-presentation__controls,
@@ -71,44 +70,6 @@
 .map-presentation__attribution,
 .swipe-divider {
   z-index: 3;
-}
-
-.map-presentation__label-clip {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.map-presentation__label {
-  position: absolute;
-  top: 0.75rem;
-  padding: 0.38rem 0.62rem;
-  border: 1px solid rgb(23 35 31 / 18%);
-  border-radius: 0.2rem;
-  background: rgb(255 253 248 / 92%);
-  box-shadow: 0 1px 4px rgb(23 35 31 / 12%);
-  font: 700 0.75rem/1.2 system-ui, sans-serif;
-  letter-spacing: 0.02em;
-  max-width: min(14rem, calc(50% - 1rem));
-  overflow-wrap: anywhere;
-  white-space: normal;
-  pointer-events: none;
-}
-
-.map-presentation__label--left {
-  left: 4.25rem;
-}
-
-.map-presentation__label--right {
-  right: 0.75rem;
-}
-
-.map-presentation--has-editing .map-presentation__label--right {
-  right: 9.5rem;
-}
-
-.map-presentation--editing .map-presentation__label-clip {
-  display: none;
 }
 
 .map-presentation__controls {
@@ -1111,20 +1072,6 @@
     top: 3.5rem;
     right: 0.5rem;
     width: calc(100% - 4rem);
-  }
-
-  .map-presentation__label {
-    top: 0.5rem;
-  }
-
-  .map-presentation__label--left {
-    left: 3.75rem;
-  }
-
-  .map-presentation__label--right {
-    right: 0.5rem;
-    max-width: 5.5rem;
-    text-align: center;
   }
 
   .map-presentation__zoom {

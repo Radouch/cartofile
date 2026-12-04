@@ -220,6 +220,7 @@ export const presentationProfileSchema = {
       type: 'object',
       additionalProperties: false,
       properties: {
+        measurement: { type: 'boolean' },
         swipe: swipeWidgetSchema,
       },
     },

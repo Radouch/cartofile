@@ -19,6 +19,7 @@ import type {
   ResolvedFeatureLayerV2,
   ResolvedMapLayerV2,
 } from '../types'
+import MeasurementPanel from './MeasurementPanel.vue'
 import FeatureChooser from './FeatureChooser.vue'
 import FeatureEditingPanel, { type EditingMapView } from './FeatureEditingPanel.vue'
 import FeaturePopup from './FeaturePopup.vue'
@@ -35,6 +36,7 @@ const props = defineProps<{
   interactionMode: 'direct' | 'cooperative'
   /** Pixels around a click or tap that count as hitting a feature. */
   clickTolerance?: number
+  measurementEnabled?: boolean
   projectionSwitcher: boolean
   layers: readonly ResolvedMapLayerV2[]
   featureLayers: readonly ResolvedFeatureLayerV2[]
@@ -60,6 +62,8 @@ const selectedFeaturePosition = ref<FeatureScreenPositionV1>()
 const selectedPane = ref<'left' | 'right'>('left')
 /** Every feature near the last click, when there was more than one. */
 const featureChoices = ref<readonly FeatureSelectionV1[]>()
+const measuring = ref(false)
+const measurement = ref<InstanceType<typeof MeasurementPanel>>()
 const editingOpen = ref(false)
 const editingPanel = ref<InstanceType<typeof FeatureEditingPanel>>()
 const narrow = ref(false)
@@ -88,9 +92,8 @@ const rightSwipeLabel = computed(
   () => swipe.value?.right.label ?? localization.value.translate('swipe.right'),
 )
 const secondaryClip = computed(() => `inset(0 0 0 ${dividerPosition.value}%)`)
-const primaryClip = computed(() => `inset(0 ${100 - dividerPosition.value}% 0 0)`)
 const secondaryInteractive = computed(
-  () => swipeActive.value && !editingOpen.value && (swipe.value?.right.features.length ?? 0) > 0,
+  () => swipeActive.value && !editingOpen.value && !measuring.value && (swipe.value?.right.features.length ?? 0) > 0,
 )
 const attributions = computed(() =>
   swipeActive.value && swipe.value
@@ -156,9 +159,12 @@ function initializeIfVisible(): void {
     secondaryFeatureInteractive: true,
     ...(props.editor ? { getEditableData: (id: string) => props.editor?.rendered.value.get(id) } : {}),
     callbacks: {
+      onMapPoint(coordinates) {
+        if (measurement.value?.addPoint(coordinates)) return true
+        return editingPanel.value?.handleMapPoint(coordinates) ?? false
+      },
       ...(props.editor
         ? {
-            onMapPoint: (coordinates) => editingPanel.value?.handleMapPoint(coordinates) ?? false,
             onEditMove: (coordinates) => props.editor?.setPosition(coordinates),
             onShapeChange: (vertices, final) => editingPanel.value?.handleShapeChange(vertices, final),
           }
@@ -457,7 +463,6 @@ onBeforeUnmount(() => {
       'map-presentation--single': !swipeActive,
       'map-presentation--swipe': swipeActive,
       'map-presentation--polar': status === 'ready' && currentProjection === 'globe',
-      'map-presentation--has-editing': status === 'ready' && currentProjection === 'mercator' && !!editor,
       'map-presentation--editing': editingOpen,
       'map-presentation--editing-draft': editingOpen && !!editor?.draft.value,
     }"
@@ -480,25 +485,13 @@ onBeforeUnmount(() => {
       <div ref="secondaryContainer" class="map-presentation__map map-presentation__map--right"></div>
     </div>
 
-    <template v-if="swipeActive">
-      <div class="map-presentation__label-clip" :style="{ clipPath: primaryClip }" aria-hidden="true">
-        <div class="map-presentation__label map-presentation__label--left">
-          {{ leftSwipeLabel }}
-        </div>
-      </div>
-      <div class="map-presentation__label-clip" :style="{ clipPath: secondaryClip }" aria-hidden="true">
-        <div class="map-presentation__label map-presentation__label--right">
-          {{ rightSwipeLabel }}
-        </div>
-      </div>
-
-      <SwipeDivider
-        v-model="dividerPosition"
-        :disabled="status !== 'ready'"
-        :left-label="leftSwipeLabel"
-        :right-label="rightSwipeLabel"
-      />
-    </template>
+    <SwipeDivider
+      v-if="swipeActive"
+      v-model="dividerPosition"
+      :disabled="status !== 'ready'"
+      :left-label="leftSwipeLabel"
+      :right-label="rightSwipeLabel"
+    />
 
     <MapLayerPanel
       :layers="layers"
@@ -522,7 +515,16 @@ onBeforeUnmount(() => {
       @zoom-out="zoomOut"
       @update:projection="setProjection"
       @toggle-swipe="toggleSwipe"
-    />
+    >
+      <MeasurementPanel
+        v-if="measurementEnabled && status === 'ready' && !editingOpen"
+        ref="measurement"
+        :get-center="editingView.getCenter"
+        @active="measuring = $event; if ($event) closeFeaturePopup(false)"
+        @draw="(geometry) => { controller?.setHighlight('left', geometry); controller?.setHighlight('right', geometry) }"
+        @go="controller?.showPoint($event, true)"
+      />
+    </MapNavigationControls>
 
     <SwipeWidgetPanel
       v-if="swipeActive && swipeAllowLayerSelection && swipePanelOpen"

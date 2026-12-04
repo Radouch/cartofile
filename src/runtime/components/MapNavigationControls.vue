@@ -54,7 +54,7 @@ defineExpose({
     </button>
   </div>
 
-  <div v-if="projectionSwitcher || swipeEnabled" class="map-presentation__bottom-left">
+  <div v-if="projectionSwitcher || swipeEnabled || $slots.default" class="map-presentation__bottom-left">
     <div
       v-if="projectionSwitcher"
       class="map-presentation__projection"
@@ -101,5 +101,6 @@ defineExpose({
       </svg>
       <span>{{ localization.translate('swipe.button') }}</span>
     </button>
+    <slot />
   </div>
 </template>

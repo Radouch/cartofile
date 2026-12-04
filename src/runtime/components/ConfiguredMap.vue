@@ -158,6 +158,7 @@ onBeforeUnmount(() => {
       :initial-view="profile.initialView"
       :interaction-mode="profile.interactionMode"
       :click-tolerance="profile.clickTolerance"
+      :measurement-enabled="profile.widgets?.measurement === true"
       :projection-switcher="profile.projectionSwitcher"
       :layers="layers"
       :feature-layers="featureLayers"

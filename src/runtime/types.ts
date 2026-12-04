@@ -110,6 +110,7 @@ export interface SwipeWidgetConfigV3 {
 }
 
 export interface WidgetsConfigV3 {
+  measurement?: boolean
   swipe?: SwipeWidgetConfigV3
 }
 

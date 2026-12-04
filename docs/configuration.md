@@ -346,3 +346,7 @@ the area contains no basemap or raster-overlay data. This is fixed runtime
 no-data symbology: it is not a configurable map layer, is not included in layer
 controls or attribution, and does not prevent thematic GeoJSON features from
 rendering above it. The mask is hidden in Mercator.
+
+### Measurement tools
+
+Set `"measurement": true` inside the presentation profile's `widgets` object to enable Position, Distance and Area. The standalone example enables them. Position accepts decimal degrees or degrees, minutes and seconds. Distance and area use spherical measurements and offer metric, statute and nautical units. Each map keeps its own temporary measurement.
