@@ -354,3 +354,30 @@ Set `"measurement": true` inside the presentation profile's `widgets` object to 
 ### Search
 
 Set `widgets.search` to `{}` to search configured feature layers, including hidden layers and features outside the current view. Selecting a result turns on its layer and opens its popup. To enable geographic search, set `widgets.search.photonEndpoint` to a Photon search endpoint. Only an explicit geographic search sends the query to that service. The standalone example uses the [public Photon demo](https://github.com/komoot/photon#demo-server), which permits moderate traffic and offers no availability guarantee.
+
+### Choosing measurement tools, swipe choices and the layer control
+
+A profile can use the following settings together (the IDs below come from the example map):
+
+```json
+{
+  "desktopLayerControl": "button",
+  "widgets": {
+    "measurement": { "tools": ["distance", "area"] },
+    "swipe": {
+      "enabled": true,
+      "initiallyActive": true,
+      "initialPosition": 50,
+      "allowLayerSelection": true,
+      "selectableLayers": { "basemaps": [], "overlays": ["terrain-hillshade"], "featureLayers": [] },
+      "right": { "base": "osm-muted", "overlays": [], "featureLayers": ["world-lines"] }
+    }
+  }
+}
+```
+
+Measurement tools are listed in display order. The first is selected on opening. Available names are `position`, `distance` and `area`. Use `true` for all three and `false` to disable measurement.
+
+The swipe panel applies the same choices to both tabs. For each category, omit the property to offer every layer, provide IDs to offer a subset, or use an empty array to hide the category. This controls the choices in the swipe panel. Initial visibility is independent: fixed layers can remain visible during comparison. The left side starts from `initialMapState` and `initialFeatureState`; the right uses `widgets.swipe.right`. Without explicit right-side settings, it uses the initial base and no overlays or feature layers.
+
+Wide maps show separate layer groups by default (`desktopLayerControl: "groups"`). Choose `"button"` to open the groups from a single Layers button. Maps 600 CSS pixels wide or narrower always use the button.

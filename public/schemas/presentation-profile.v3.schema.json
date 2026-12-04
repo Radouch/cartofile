@@ -49,6 +49,7 @@
       "minimum": 0,
       "maximum": 40
     },
+    "desktopLayerControl": { "enum": ["groups", "button"] },
     "projectionSwitcher": {
       "type": "boolean"
     },
@@ -157,7 +158,34 @@
           "additionalProperties": false,
           "properties": { "photonEndpoint": { "type": "string", "pattern": "^https?://" } }
         },
-        "measurement": { "type": "boolean" },
+        "measurement": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tools"
+              ],
+              "properties": {
+                "tools": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "minItems": 1,
+                  "items": {
+                    "enum": [
+                      "position",
+                      "distance",
+                      "area"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
         "swipe": {
           "type": "object",
           "additionalProperties": false,
@@ -173,6 +201,36 @@
               "type": "number",
               "minimum": 0,
               "maximum": 100
+            },
+            "selectableLayers": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "basemaps": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  }
+                },
+                "overlays": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  }
+                },
+                "featureLayers": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  }
+                }
+              }
             },
             "allowLayerSelection": {
               "type": "boolean"

@@ -33,6 +33,8 @@ const localizedTextValueSchema = {
   ],
 } as const
 
+const layerChoices = { type: 'array', uniqueItems: true, items: layerIdSchema } as const
+
 const swipeWidgetSchema = {
   type: 'object',
   additionalProperties: false,
@@ -48,6 +50,11 @@ const swipeWidgetSchema = {
       type: 'number',
       minimum: 0,
       maximum: 100,
+    },
+    selectableLayers: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { basemaps: layerChoices, overlays: layerChoices, featureLayers: layerChoices },
     },
     allowLayerSelection: {
       type: 'boolean',
@@ -126,6 +133,7 @@ export const presentationProfileSchema = {
       minimum: 0,
       maximum: 40,
     },
+    desktopLayerControl: { enum: ['groups', 'button'] },
     projectionSwitcher: {
       type: 'boolean',
     },
@@ -225,7 +233,13 @@ export const presentationProfileSchema = {
           additionalProperties: false,
           properties: { photonEndpoint: { type: 'string', pattern: '^https?://' } },
         },
-        measurement: { type: 'boolean' },
+        measurement: {
+          oneOf: [
+            { type: 'boolean' },
+            { type: 'object', additionalProperties: false, required: ['tools'],
+              properties: { tools: { type: 'array', uniqueItems: true, minItems: 1, items: { enum: ['position', 'distance', 'area'] } } } },
+          ],
+        },
         swipe: swipeWidgetSchema,
       },
     },

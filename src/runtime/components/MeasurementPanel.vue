@@ -5,20 +5,21 @@ import { roundCoordinate, type Coordinates } from '../editing/featureData'
 import { pathLength, ringArea, ringCrossesItself, shapeGeometry } from '../editing/geometry'
 import { useLocalization } from '../localization/locale'
 
-type Mode = 'position' | 'distance' | 'area'
-const modes: Mode[] = ['position', 'distance', 'area']
-const props = defineProps<{ getCenter: () => Coordinates | undefined }>()
+import type { MeasurementTool as Mode } from '../types'
+
+const props = defineProps<{ getCenter: () => Coordinates | undefined; tools?: readonly Mode[] }>()
+const modes = computed<readonly Mode[]>(() => props.tools ?? ['position', 'distance', 'area'])
 const emit = defineEmits<{ active: [boolean]; draw: [Geometry | undefined]; go: [Coordinates] }>()
 const locale = useLocalization()
 const t = computed(() => locale.value.translate)
-const mode = ref<Mode>('position')
+const mode = ref<Mode>(modes.value[0]!)
 const open = ref(false)
 const points = ref<Coordinates[]>([])
 const latitude = ref('')
 const longitude = ref('')
 const panelId = useId()
 const trigger = ref<HTMLButtonElement>()
-const unit = ref('km')
+const unit = ref(mode.value === 'area' ? 'km²' : 'km')
 const nauticalMile = 1852
 const imperialNauticalMile = 6080 * 0.3048
 const lengths = { m: 1, km: 1000, mi: 1609.344, nmi: nauticalMile, 'UK nmi': imperialNauticalMile, 'UK nl': 3 * imperialNauticalMile }

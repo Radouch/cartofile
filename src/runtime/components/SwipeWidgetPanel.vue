@@ -9,13 +9,12 @@ import { useLocalization } from '../localization/locale'
 import type { ResolvedFeatureLayerV2, ResolvedMapLayerV2 } from '../types'
 
 const props = defineProps<{
+  choices?: import('../types').SwipeLayerChoices
   id: string
   layers: readonly ResolvedMapLayerV2[]
   featureLayers: readonly ResolvedFeatureLayerV2[]
   composition: ResolvedMapCompositionV2
   stateStore: MapStateStoreV2
-  leftLabel: string
-  rightLabel: string
   disabled?: boolean
 }>()
 
@@ -28,11 +27,11 @@ const localization = useLocalization()
 const activeSide = ref<'left' | 'right'>('right')
 const closeButton = ref<HTMLButtonElement>()
 
-const basemaps = computed(() => props.layers.filter((layer) => layer.role === 'base'))
+const basemaps = computed(() => props.layers.filter((layer) => layer.role === 'base' && (props.choices?.basemaps?.includes(layer.id) ?? true)))
 const overlayLayers = computed(() => {
   const layersById = new Map(
     props.layers
-      .filter((layer) => layer.role === 'overlay')
+      .filter((layer) => layer.role === 'overlay' && (props.choices?.overlays?.includes(layer.id) ?? true))
       .map((layer) => [layer.id, layer]),
   )
   return props.composition.mapState.overlayOrder
@@ -41,7 +40,7 @@ const overlayLayers = computed(() => {
     .reverse()
 })
 const orderedFeatureLayers = computed(() => {
-  const layersById = new Map(props.featureLayers.map((layer) => [layer.id, layer]))
+  const layersById = new Map(props.featureLayers.filter(layer => props.choices?.featureLayers?.includes(layer.id) ?? true).map((layer) => [layer.id, layer]))
   return props.composition.mapState.featureOrder
     .map((layerId) => layersById.get(layerId))
     .filter((layer): layer is ResolvedFeatureLayerV2 => layer !== undefined)
@@ -65,6 +64,15 @@ const activeFeatureIds = computed(() =>
     ? props.composition.mapState.featureIds
     : props.composition.mapState.swipe?.rightFeatureIds ?? [],
 )
+
+const sides = computed(() => (['left', 'right'] as const).map(id => {
+  const pane = props.composition.swipe?.[id]
+  return {
+    id,
+    direction: localization.value.translate(id === 'left' ? 'swipe.left' : 'swipe.right'),
+    layers: pane ? [pane.base, ...pane.overlays, ...pane.features].map(layer => layer.title) : [],
+  }
+}))
 
 const leftTabId = computed(() => `${props.id}-tab-left`)
 const rightTabId = computed(() => `${props.id}-tab-right`)
@@ -152,28 +160,18 @@ onMounted(() => {
       @keydown="onTabKeyDown"
     >
       <button
-        :id="leftTabId"
+        v-for="side in sides"
+        :id="side.id === 'left' ? leftTabId : rightTabId"
+        :key="side.id"
         type="button"
         role="tab"
         class="map-swipe-panel__tab"
-        data-map-swipe-tab="left"
-        :aria-selected="activeSide === 'left'"
-        :tabindex="activeSide === 'left' ? 0 : -1"
-        @click="activeSide = 'left'"
+        :data-map-swipe-tab="side.id"
+        :aria-selected="activeSide === side.id"
+        :tabindex="activeSide === side.id ? 0 : -1"
+        @click="activeSide = side.id"
       >
-        {{ leftLabel }}
-      </button>
-      <button
-        :id="rightTabId"
-        type="button"
-        role="tab"
-        class="map-swipe-panel__tab"
-        data-map-swipe-tab="right"
-        :aria-selected="activeSide === 'right'"
-        :tabindex="activeSide === 'right' ? 0 : -1"
-        @click="activeSide = 'right'"
-      >
-        {{ rightLabel }}
+        {{ side.direction }}
       </button>
     </div>
 
@@ -182,7 +180,13 @@ onMounted(() => {
       role="tabpanel"
       :aria-labelledby="activeTabId"
     >
-      <div class="map-swipe-panel__section">
+      <dl class="map-swipe-panel__summary">
+        <template v-for="side in sides" :key="side.id">
+          <dt>{{ side.direction }}</dt>
+          <dd>{{ side.layers.join(', ') }}</dd>
+        </template>
+      </dl>
+      <div v-if="basemaps.length" class="map-swipe-panel__section">
         <h3 class="map-swipe-panel__section-title">{{ localization.translate('swipe.basemaps') }}</h3>
         <div class="map-swipe-panel__choices" role="group" :aria-label="localization.translate('swipe.basemaps')">
           <button
@@ -200,7 +204,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="map-swipe-panel__section">
+      <div v-if="!choices?.overlays || overlayLayers.length" class="map-swipe-panel__section">
         <h3 class="map-swipe-panel__section-title">{{ localization.translate('swipe.overlays') }}</h3>
         <div
           v-if="overlayLayers.length > 0"

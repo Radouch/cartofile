@@ -74,7 +74,7 @@
 
 .map-presentation__controls {
   position: absolute;
-  top: 3.75rem;
+  top: var(--layer-controls-top, 0.75rem);
   right: 0.75rem;
   display: grid;
   gap: 0.5rem;
@@ -92,7 +92,7 @@
 .map-layer-toggle {
   position: absolute;
   z-index: 3;
-  top: 3.5rem;
+  top: var(--layer-controls-top, 0.75rem);
   right: 0.5rem;
   align-items: center;
   gap: 0.4rem;
@@ -573,6 +573,19 @@
 .map-swipe-panel__tab[aria-selected='true'] {
   border-bottom-color: var(--map-accent);
   background: var(--map-paper);
+}
+
+.map-swipe-panel__summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 0.6rem;
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.map-swipe-panel__summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .map-swipe-panel__body {
@@ -1069,7 +1082,7 @@
 
 @container (max-width: 420px) {
   .map-presentation__controls {
-    top: 3.5rem;
+    top: var(--layer-controls-top, 0.5rem);
     right: 0.5rem;
     width: calc(100% - 4rem);
   }
@@ -1103,55 +1116,59 @@
  * Narrow maps (phones, small embeds): the layer panels would cover most of the
  * map, so they collapse into a "Layers" button that opens a bottom sheet.
  */
+.map-presentation--editor-control {
+  --layer-controls-top: 3.75rem;
+}
+
+.map-presentation--layer-sheet .map-layer-toggle {
+  display: inline-flex;
+}
+
+.map-presentation--layer-sheet .map-presentation__controls {
+  display: none;
+}
+
+.map-presentation--layer-sheet .map-presentation__controls.is-sheet-open {
+  z-index: 5;
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: auto;
+  max-height: min(70%, 32rem);
+  padding: 0 0.75rem 0.75rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid rgb(23 35 31 / 25%);
+  border-radius: 0.75rem 0.75rem 0 0;
+  background: var(--map-paper);
+  box-shadow: 0 -4px 18px rgb(23 35 31 / 22%);
+  pointer-events: auto;
+}
+
+.map-presentation--layer-sheet .map-presentation__controls.is-sheet-open .map-layer-sheet__header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  padding: 0.5rem 0 0.25rem;
+  background: var(--map-paper);
+}
+
+.map-presentation--layer-sheet .map-presentation__controls.is-sheet-open .map-control {
+  flex: 0 0 auto;
+  box-shadow: none;
+}
+
+.map-presentation--layer-sheet .map-presentation__controls.is-sheet-open .map-control__body {
+  max-height: none;
+}
+
 @container (max-width: 600px) {
-  .map-layer-toggle {
-    display: inline-flex;
-  }
-
-  .map-presentation__controls {
-    display: none;
-  }
-
-  .map-presentation__controls.is-sheet-open {
-    z-index: 5;
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    width: auto;
-    max-height: min(70%, 32rem);
-    padding: 0 0.75rem 0.75rem;
-    overflow: auto;
-    overscroll-behavior: contain;
-    border-top: 1px solid rgb(23 35 31 / 25%);
-    border-radius: 0.75rem 0.75rem 0 0;
-    background: var(--map-paper);
-    box-shadow: 0 -4px 18px rgb(23 35 31 / 22%);
-    pointer-events: auto;
-  }
-
-  .map-presentation__controls.is-sheet-open .map-layer-sheet__header {
-    position: sticky;
-    z-index: 1;
-    top: 0;
-    display: flex;
-    align-items: center;
-    padding: 0.5rem 0 0.25rem;
-    background: var(--map-paper);
-  }
-
-  .map-presentation__controls.is-sheet-open .map-control {
-    flex: 0 0 auto;
-    box-shadow: none;
-  }
-
-  .map-presentation__controls.is-sheet-open .map-control__body {
-    max-height: none;
-  }
-
   .map-swipe-panel,
   .map-presentation--polar .map-swipe-panel {
     top: auto;

@@ -40,7 +40,9 @@ const props = defineProps<{
   /** Pixels around a click or tap that count as hitting a feature. */
   clickTolerance?: number
   search?: WidgetsConfigV3['search']
-  measurementEnabled?: boolean
+  measurement?: WidgetsConfigV3['measurement']
+  swipeChoices?: import('../types').SwipeLayerChoices
+  desktopLayerControl?: import('../types').PresentationProfileV3['desktopLayerControl']
   projectionSwitcher: boolean
   layers: readonly ResolvedMapLayerV2[]
   featureLayers: readonly ResolvedFeatureLayerV2[]
@@ -67,7 +69,7 @@ const selectedPane = ref<'left' | 'right'>('left')
 /** Every feature near the last click, when there was more than one. */
 const featureChoices = ref<readonly FeatureSelectionV1[]>()
 const measuring = ref(false)
-const measurement = ref<InstanceType<typeof MeasurementPanel>>()
+const measurementPanel = ref<InstanceType<typeof MeasurementPanel>>()
 const editingOpen = ref(false)
 const editingPanel = ref<InstanceType<typeof FeatureEditingPanel>>()
 const narrow = ref(false)
@@ -164,7 +166,7 @@ function initializeIfVisible(): void {
     ...(props.editor ? { getEditableData: (id: string) => props.editor?.rendered.value.get(id) } : {}),
     callbacks: {
       onMapPoint(coordinates) {
-        if (measurement.value?.addPoint(coordinates)) return true
+        if (measurementPanel.value?.addPoint(coordinates)) return true
         return editingPanel.value?.handleMapPoint(coordinates) ?? false
       },
       ...(props.editor
@@ -475,6 +477,8 @@ onBeforeUnmount(() => {
   <div
     class="map-presentation"
     :class="{
+      'map-presentation--layer-sheet': narrow || desktopLayerControl === 'button',
+      'map-presentation--editor-control': editingRequested || !!editor,
       'map-presentation--single': !swipeActive,
       'map-presentation--swipe': swipeActive,
       'map-presentation--polar': status === 'ready' && currentProjection === 'globe',
@@ -541,8 +545,9 @@ onBeforeUnmount(() => {
       @toggle-swipe="toggleSwipe"
     >
       <MeasurementPanel
-        v-if="measurementEnabled && status === 'ready' && !editingOpen"
-        ref="measurement"
+        v-if="measurement && status === 'ready' && !editingOpen"
+        ref="measurementPanel"
+        :tools="typeof measurement === 'object' ? measurement.tools : undefined"
         :get-center="editingView.getCenter"
         @active="measuring = $event; if ($event) closeFeaturePopup(false)"
         @draw="(geometry) => { controller?.setHighlight('left', geometry); controller?.setHighlight('right', geometry) }"
@@ -551,14 +556,13 @@ onBeforeUnmount(() => {
     </MapNavigationControls>
 
     <SwipeWidgetPanel
+      :choices="swipeChoices"
       v-if="swipeActive && swipeAllowLayerSelection && swipePanelOpen"
       :id="swipePanelId"
       :layers="layers"
       :feature-layers="featureLayers"
       :composition="composition"
       :state-store="stateStore"
-      :left-label="leftSwipeLabel"
-      :right-label="rightSwipeLabel"
       :disabled="status !== 'ready'"
       @collapse="collapseSwipePanel"
       @turn-off="turnOffSwipe"

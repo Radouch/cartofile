@@ -453,8 +453,8 @@ describe('createMap', () => {
     expect(createViewportController).toHaveBeenCalledTimes(2)
     expect(container.querySelector('.swipe-divider')).not.toBeNull()
     expect(container.querySelector('.map-swipe-panel')).not.toBeNull()
-    expect(container.textContent).toContain('Main view')
-    expect(container.textContent).toContain('Compare view')
+    const tabs = container.querySelectorAll('.map-swipe-panel [role="tab"]')
+    expect([...tabs].map(tab => tab.textContent?.trim())).toEqual(['Left', 'Right'])
 
     // Collapsing panel hides settings but keeps swipe active
     container.querySelector<HTMLButtonElement>('[data-map-swipe-hide]')?.click()

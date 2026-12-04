@@ -98,8 +98,6 @@ describe('SwipeWidgetPanel', () => {
           featureLayers: featureDefinition.layers,
           composition: composition.value,
           stateStore: store,
-          leftLabel: 'Main',
-          rightLabel: 'Compare',
           onCollapse,
           onTurnOff,
         }),
@@ -109,6 +107,8 @@ describe('SwipeWidgetPanel', () => {
     // Defaults to Right tab
     const rightTab = host.querySelector<HTMLButtonElement>('[data-map-swipe-tab="right"]')
     const leftTab = host.querySelector<HTMLButtonElement>('[data-map-swipe-tab="left"]')
+    expect(leftTab?.textContent?.trim()).toBe('Left')
+    expect(rightTab?.textContent?.trim()).toBe('Right')
     expect(rightTab?.getAttribute('aria-selected')).toBe('true')
 
     // Change right basemap, overlay, and feature layer without affecting left/main
@@ -148,4 +148,27 @@ describe('SwipeWidgetPanel', () => {
     app.unmount()
     host.remove()
   })
+})
+
+it('offers only the configured layers and reports incorrect IDs', () => {
+  const store = createMapState(mapDefinition, profile, '/profile.json', 'en', featureDefinition)
+  const host = document.createElement('div')
+  const app = createApp(SwipeWidgetPanel, {
+    id: 'choices', layers: resolveLocalizedLayers(mapDefinition.layers, 'en'), featureLayers: featureDefinition.layers,
+    stateStore: store, composition: store.getComposition(),
+    choices: { basemaps: ['osm'], overlays: [], featureLayers: [] },
+  })
+  app.mount(host)
+  try {
+    expect(host.querySelectorAll('.map-swipe-panel__section')).toHaveLength(1)
+    expect(host.querySelectorAll('[data-map-swipe-base-id]')).toHaveLength(1)
+    expect(host.querySelector('[data-map-swipe-base-id="osm"]')).toBeTruthy()
+    expect([...host.querySelectorAll('dd')].map(row => row.textContent)).toEqual(['OpenStreetMap, Places', 'Satellite'])
+    expect(store.getState().swipe?.rightBaseId).toBe('satellite')
+  } finally {
+    app.unmount()
+  }
+  expect(() => createMapState(mapDefinition, {
+    ...profile, widgets: { swipe: { enabled: true, selectableLayers: { overlays: ['osm'] } } },
+  }, '/profile.json', 'en', featureDefinition)).toThrow('/widgets/swipe/selectableLayers/overlays/0')
 })

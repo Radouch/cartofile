@@ -535,6 +535,15 @@ function resolveInitialSwipeState(
 ): SwipeStateSnapshotV3 | undefined {
   if (!swipeConfig) return undefined
 
+  const choices = swipeConfig.selectableLayers
+  for (const [index, id] of (choices?.basemaps ?? []).entries()) {
+    resolveLayer(layersById, id, `/widgets/swipe/selectableLayers/basemaps/${index}`, 'base', profileResource)
+  }
+  for (const [index, id] of (choices?.overlays ?? []).entries()) {
+    resolveLayer(layersById, id, `/widgets/swipe/selectableLayers/overlays/${index}`, 'overlay', profileResource)
+  }
+  resolveFeatureMembership(choices?.featureLayers ?? [], featureOrder, '/widgets/swipe/selectableLayers/featureLayers', profileResource)
+
   if (!swipeConfig.enabled && swipeConfig.initiallyActive) {
     throw new ProfileConfigurationError(
       profileResource,

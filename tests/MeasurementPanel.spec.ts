@@ -34,3 +34,19 @@ it('measures a route across the dateline, converts units, and clears on mode cha
     app.unmount()
   }
 })
+
+it('starts with the first allowed tool and its units', async () => {
+  const host = document.createElement('div')
+  const app = createApp(MeasurementPanel, { getCenter: () => undefined, tools: ['area', 'distance'] })
+  app.mount(host)
+  try {
+    host.querySelector('button')!.click()
+    await nextTick()
+    const [mode, unit] = host.querySelectorAll('select')
+    expect([...mode!.options].map(option => option.value)).toEqual(['area', 'distance'])
+    expect(mode!.value).toBe('area')
+    expect(unit!.value).toBe('km²')
+  } finally {
+    app.unmount()
+  }
+})

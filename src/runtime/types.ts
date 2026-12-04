@@ -100,10 +100,18 @@ export interface SwipeWidgetRightV3 {
   featureLayers?: readonly string[]
 }
 
+export type MeasurementTool = 'position' | 'distance' | 'area'
+export interface SwipeLayerChoices {
+  basemaps?: readonly string[]
+  overlays?: readonly string[]
+  featureLayers?: readonly string[]
+}
+
 export interface SwipeWidgetConfigV3 {
   enabled: boolean
   initiallyActive?: boolean
   initialPosition?: number
+  selectableLayers?: SwipeLayerChoices
   allowLayerSelection?: boolean
   left?: SwipeWidgetLeftV3
   right?: SwipeWidgetRightV3
@@ -111,7 +119,7 @@ export interface SwipeWidgetConfigV3 {
 
 export interface WidgetsConfigV3 {
   search?: { photonEndpoint?: string }
-  measurement?: boolean
+  measurement?: boolean | { tools: readonly MeasurementTool[] }
   swipe?: SwipeWidgetConfigV3
 }
 
@@ -128,6 +136,7 @@ export interface PresentationProfileV3 {
   interactionMode: 'direct' | 'cooperative'
   /** Pixels around a click or tap that count as hitting a feature. Defaults to 8. */
   clickTolerance?: number
+  desktopLayerControl?: 'groups' | 'button'
   projectionSwitcher: boolean
   initialView: InitialView
   initialMapState: InitialMapStateV2
