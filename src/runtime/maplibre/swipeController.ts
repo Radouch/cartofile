@@ -68,7 +68,7 @@ export interface SwipeController {
     featureInteractive?: boolean,
   ): void
   detachSecondary(): void
-  zoomToFeature(pane: 'left' | 'right', selection: FeatureSelectionV1): void
+  zoomToFeature(pane: 'left' | 'right', selection: FeatureSelectionV1, select?: boolean): void
   setHighlight(pane: 'left' | 'right', geometry?: unknown): void
   refreshEditableData(): void
   setEditVisuals(visuals?: EditVisuals): void
@@ -80,7 +80,7 @@ export interface SwipeController {
     readonly left?: number
   }): void
   showPoint(coordinates: Coordinates, center?: boolean, instant?: boolean): void
-  showBounds(bounds: Bounds): void
+  showBounds(bounds: Bounds, fit?: boolean): void
   getCenter(): Coordinates | undefined
   project(coordinates: Coordinates): FeatureScreenPositionV1 | undefined
   offsetPoint(coordinates: Coordinates, dx: number, dy: number): Coordinates | undefined
@@ -307,13 +307,14 @@ export function createSwipeController({
     },
     attachSecondary,
     detachSecondary,
-    zoomToFeature(pane, selection) {
+    zoomToFeature(pane, selection, select) {
       if (disposed) return
       synchronizationSuspended = true
       try {
         const target = pane === 'left' ? primary : secondary
         const other = pane === 'left' ? secondary : primary
-        target?.zoomToFeature(selection)
+        if (select) target?.zoomToFeature(selection, true)
+        else target?.zoomToFeature(selection)
         const camera = target?.getCamera()
         if (camera) other?.setCamera(camera)
       } finally {
@@ -348,9 +349,9 @@ export function createSwipeController({
       primary?.showPoint(coordinates, center, instant)
       synchronizeCamera()
     },
-    showBounds(bounds) {
+    showBounds(bounds, fit) {
       if (disposed) return
-      primary?.showBounds(bounds)
+      primary?.showBounds(bounds, fit)
       synchronizeCamera()
     },
     getCenter() {

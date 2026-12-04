@@ -123,7 +123,7 @@ export interface ViewportController {
   setProjection(projection: MapProjection): void
   setLayers(layers: RenderedComposition): void
   setComposition(composition: RenderedComposition): void
-  zoomToFeature(selection: FeatureSelectionV1): void
+  zoomToFeature(selection: FeatureSelectionV1, select?: boolean): void
   refreshEditableData(): void
   setEditVisuals(visuals?: EditVisuals): void
   /** Makes one feature glow on the map, for example while it is focused in a list of choices. */
@@ -135,7 +135,7 @@ export interface ViewportController {
   /** Moves the map so the point is in view, or at the center of the free area when center is true. */
   showPoint(coordinates: Coordinates, center?: boolean, instant?: boolean): void
   /** Moves and zooms out the map, when needed, so the whole area is in view. */
-  showBounds(bounds: Bounds): void
+  showBounds(bounds: Bounds, fit?: boolean): void
   /** The point at the center of the free area. */
   getCenter(): Coordinates | undefined
   project(coordinates: Coordinates): FeatureScreenPositionV1 | undefined
@@ -396,8 +396,9 @@ export function createViewportController({
       viewport.jumpTo(camera)
       reportFeaturePosition()
     },
-    zoomToFeature(selection) {
+    zoomToFeature(selection, select) {
       if (disposed) return
+      if (select) reportFeatureSelect(selection)
       zoomToFeature(viewport, selection)
       reportFeaturePosition()
     },
@@ -443,7 +444,7 @@ export function createViewportController({
         viewport.easeTo({ center: coordinates, offset, duration: prefersReducedMotion() ? 0 : 300 })
       }
     },
-    showBounds([west, south, east, north]) {
+    showBounds([west, south, east, north], fit) {
       if (disposed) return
       const { top, right, bottom, left } = editInsets
       const canvas = viewport.getCanvas()
@@ -451,11 +452,11 @@ export function createViewportController({
       const corners = [viewport.project([west, north]), viewport.project([east, south])]
       const inView = corners.every((point) => point.x >= left + margin && point.x <= canvas.clientWidth - right - margin &&
         point.y >= top + margin && point.y <= canvas.clientHeight - bottom - margin)
-      if (inView) return
+      if (inView && !fit) return
       try {
         viewport.fitBounds([[west, south], [east, north]], {
           padding: { top: top + margin, right: right + margin, bottom: bottom + margin, left: left + margin },
-          maxZoom: viewport.getZoom(),
+          maxZoom: fit ? 14 : viewport.getZoom(),
           duration: prefersReducedMotion() ? 0 : 300,
         })
       } catch {

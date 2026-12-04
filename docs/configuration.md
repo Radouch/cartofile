@@ -350,3 +350,7 @@ rendering above it. The mask is hidden in Mercator.
 ### Measurement tools
 
 Set `"measurement": true` inside the presentation profile's `widgets` object to enable Position, Distance and Area. The standalone example enables them. Position accepts decimal degrees or degrees, minutes and seconds. Distance and area use spherical measurements and offer metric, statute and nautical units. Each map keeps its own temporary measurement.
+
+### Search
+
+Set `widgets.search` to `{}` to search configured feature layers, including hidden layers and features outside the current view. Selecting a result turns on its layer and opens its popup. To enable geographic search, set `widgets.search.photonEndpoint` to a Photon search endpoint. Only an explicit geographic search sends the query to that service. The standalone example uses the [public Photon demo](https://github.com/komoot/photon#demo-server), which permits moderate traffic and offers no availability guarantee.

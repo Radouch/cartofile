@@ -19,6 +19,9 @@ import type {
   ResolvedFeatureLayerV2,
   ResolvedMapLayerV2,
 } from '../types'
+import type { Place } from '../search'
+import SearchPanel from './SearchPanel.vue'
+import type { WidgetsConfigV3 } from '../types'
 import MeasurementPanel from './MeasurementPanel.vue'
 import FeatureChooser from './FeatureChooser.vue'
 import FeatureEditingPanel, { type EditingMapView } from './FeatureEditingPanel.vue'
@@ -36,6 +39,7 @@ const props = defineProps<{
   interactionMode: 'direct' | 'cooperative'
   /** Pixels around a click or tap that count as hitting a feature. */
   clickTolerance?: number
+  search?: WidgetsConfigV3['search']
   measurementEnabled?: boolean
   projectionSwitcher: boolean
   layers: readonly ResolvedMapLayerV2[]
@@ -305,6 +309,17 @@ function closeFeaturePopup(focus = true): void {
   }
 }
 
+function showSearchPlace({ point: [lng, lat], bounds }: Place) {
+  closeFeaturePopup(false)
+  controller?.showBounds(bounds ?? [lng, lat, lng, lat], true)
+}
+
+async function showSearchFeature(selection: FeatureSelectionV1) {
+  props.stateStore.setFeatureVisible(selection.layerId, true)
+  await nextTick()
+  controller?.zoomToFeature('left', selection, true)
+}
+
 function chooseFeature(selection: FeatureSelectionV1): void {
   selectedFeature.value = selection
   // The popup keeps the chosen feature glowing, so it is clear which one it is about. The editor draws its own.
@@ -491,6 +506,15 @@ onBeforeUnmount(() => {
       :disabled="status !== 'ready'"
       :left-label="leftSwipeLabel"
       :right-label="rightSwipeLabel"
+    />
+
+    <SearchPanel
+      v-if="search && status === 'ready' && !editingOpen && !measuring"
+      :layers="featureLayers"
+      :edited="editor?.rendered.value"
+      :endpoint="search.photonEndpoint"
+      @feature="showSearchFeature"
+      @place="showSearchPlace"
     />
 
     <MapLayerPanel

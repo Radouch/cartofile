@@ -220,6 +220,11 @@ export const presentationProfileSchema = {
       type: 'object',
       additionalProperties: false,
       properties: {
+        search: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { photonEndpoint: { type: 'string', pattern: '^https?://' } },
+        },
         measurement: { type: 'boolean' },
         swipe: swipeWidgetSchema,
       },
