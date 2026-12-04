@@ -1,6 +1,6 @@
 {
-  "$schema": "../../schemas/presentation-profile.v2.schema.json",
-  "schemaVersion": 2,
+  "$schema": "../../schemas/presentation-profile.v3.schema.json",
+  "schemaVersion": 3,
   "id": "single-standalone",
   "locale": "en",
   "interactionMode": "direct",
@@ -11,14 +11,20 @@
     "zoom": 1.6,
     "projection": "mercator"
   },
-  "mapPresentation": {
-    "type": "single"
-  },
   "initialMapState": {
     "base": "osm-muted",
     "overlays": []
   },
   "initialFeatureState": {
     "visible": ["world-lakes", "world-lines", "world-places"]
+  },
+  "widgets": {
+    "search": { "photonEndpoint": "https://photon.komoot.io/api/" },
+    "measurement": true,
+    "swipe": {
+      "enabled": true,
+      "initiallyActive": false,
+      "allowLayerSelection": true
+    }
   }
 }

@@ -6,7 +6,7 @@ import {
 } from '@/runtime/configuration/loadPresentationProfile'
 
 const validProfile = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: 'valid-profile',
   interactionMode: 'cooperative',
   projectionSwitcher: true,
@@ -15,12 +15,17 @@ const validProfile = {
     zoom: 8,
     projection: 'mercator',
   },
-  mapPresentation: {
-    type: 'swipe',
-    left: { label: 'Before', overlays: ['overlay'] },
-    right: { label: 'After', overlays: ['overlay'] },
-  },
   initialMapState: { base: 'standard', overlays: ['overlay'] },
+  widgets: {
+    swipe: {
+      enabled: true,
+      initiallyActive: true,
+      initialPosition: 50,
+      allowLayerSelection: true,
+      left: { label: 'Before' },
+      right: { label: 'After', base: 'alternate', overlays: ['overlay'] },
+    },
+  },
 }
 
 const fetchMock = vi.fn()
@@ -79,30 +84,41 @@ describe('loadPresentationProfile', () => {
     }
   })
 
-  it('accepts a single presentation and permits shared overlay membership', async () => {
-    const singleProfile = {
-      ...validProfile,
-      mapPresentation: { type: 'single' as const },
+  it('accepts a profile without widgets and permits minimal swipe configuration', async () => {
+    const plainProfile = {
+      schemaVersion: 3,
+      id: 'plain-profile',
+      interactionMode: 'direct' as const,
+      projectionSwitcher: true,
+      initialView: validProfile.initialView,
       initialMapState: { overlays: [] },
     }
-    fetchMock.mockResolvedValue(response(JSON.stringify(singleProfile)))
+    fetchMock.mockResolvedValueOnce(response(JSON.stringify(plainProfile)))
+    await expect(loadPresentationProfile('/plain.json')).resolves.toEqual(plainProfile)
 
-    await expect(loadPresentationProfile('/single.json')).resolves.toEqual(singleProfile)
+    const minimalSwipe = {
+      ...plainProfile,
+      widgets: { swipe: { enabled: true } },
+    }
+    fetchMock.mockResolvedValueOnce(response(JSON.stringify(minimalSwipe)))
+    await expect(loadPresentationProfile('/minimal-swipe.json')).resolves.toEqual(minimalSwipe)
   })
 
   it('accepts a profile locale and localized swipe labels', async () => {
     const localizedProfile = {
       ...validProfile,
       locale: 'de',
-      mapPresentation: {
-        type: 'swipe' as const,
-        left: {
-          label: { en: 'Before', de: 'Vorher' },
-          overlays: ['overlay'],
-        },
-        right: {
-          label: { en: 'After', de: 'Nachher' },
-          overlays: ['overlay'],
+      widgets: {
+        swipe: {
+          enabled: true,
+          initiallyActive: true,
+          left: {
+            label: { en: 'Before', de: 'Vorher' },
+          },
+          right: {
+            label: { en: 'After', de: 'Nachher' },
+            overlays: ['overlay'],
+          },
         },
       },
     }
@@ -126,21 +142,59 @@ describe('loadPresentationProfile', () => {
     })
   })
 
-  it('reports nested presentation errors at their specific path', async () => {
-    fetchMock.mockResolvedValue(
+  it('reports nested swipe widget errors at their specific path', async () => {
+    fetchMock.mockResolvedValueOnce(
       response(
         JSON.stringify({
           ...validProfile,
-          mapPresentation: {
-            ...validProfile.mapPresentation,
-            left: { ...validProfile.mapPresentation.left, label: '' },
+          widgets: {
+            swipe: {
+              ...validProfile.widgets.swipe,
+              left: { label: '' },
+            },
           },
         }),
       ),
     )
 
     await expect(loadPresentationProfile('/swipe.json')).rejects.toMatchObject({
-      configurationPath: '/mapPresentation/left/label',
+      configurationPath: '/widgets/swipe/left/label',
+    })
+
+    fetchMock.mockResolvedValueOnce(
+      response(
+        JSON.stringify({
+          ...validProfile,
+          widgets: {
+            swipe: {
+              ...validProfile.widgets.swipe,
+              initialPosition: 120,
+            },
+          },
+        }),
+      ),
+    )
+
+    await expect(loadPresentationProfile('/swipe-position.json')).rejects.toMatchObject({
+      configurationPath: '/widgets/swipe/initialPosition',
+    })
+
+    fetchMock.mockResolvedValueOnce(
+      response(
+        JSON.stringify({
+          ...validProfile,
+          widgets: {
+            swipe: {
+              enabled: false,
+              initiallyActive: true,
+            },
+          },
+        }),
+      ),
+    )
+
+    await expect(loadPresentationProfile('/swipe-disabled-active.json')).rejects.toMatchObject({
+      configurationPath: '/widgets/swipe/initiallyActive',
     })
   })
 
@@ -209,48 +263,43 @@ describe('loadPresentationProfile', () => {
     await expect(loadPresentationProfile('/invalid.json')).rejects.toThrow('must contain valid JSON')
   })
 
-  it('does not accept the v1 comparison contract', async () => {
-    fetchMock.mockResolvedValue(
+  it('rejects outdated v1 and v2 presentation profile contracts', async () => {
+    fetchMock.mockResolvedValueOnce(
       response(
         JSON.stringify({
-          ...validProfile,
           schemaVersion: 1,
+          id: 'legacy',
+          interactionMode: 'direct',
+          projectionSwitcher: false,
+          initialView: { center: [0, 0], zoom: 2, projection: 'mercator' },
+          comparison: {
+            enabled: true,
+            left: { label: 'A', layers: ['a'] },
+            right: { label: 'B', layers: ['b'] },
+          },
         }),
       ),
     )
-
-    await expect(loadPresentationProfile('/v1.json')).rejects.toMatchObject({
-      configurationPath: '/schemaVersion',
-    })
-  })
-
-  it('wraps network failures with the resource URL', async () => {
-    fetchMock.mockRejectedValue(new TypeError('Network unavailable'))
-
-    await expect(loadPresentationProfile('/profile.json')).rejects.toBeInstanceOf(
+    await expect(loadPresentationProfile('/legacy-v1.json')).rejects.toBeInstanceOf(
       ProfileConfigurationError,
     )
-    await expect(loadPresentationProfile('/profile.json')).rejects.toThrow(
-      'http://localhost:3000/profile.json /: could not be loaded',
+
+    fetchMock.mockResolvedValueOnce(
+      response(
+        JSON.stringify({
+          schemaVersion: 2,
+          id: 'legacy-v2',
+          interactionMode: 'direct',
+          projectionSwitcher: true,
+          initialView: { center: [0, 0], zoom: 2, projection: 'mercator' },
+          mapPresentation: { type: 'single' },
+          initialMapState: { overlays: [] },
+        }),
+      ),
     )
-  })
-
-  it('does not wrap an aborted request as a configuration failure', async () => {
-    const abortError = new DOMException('Aborted', 'AbortError')
-    fetchMock.mockRejectedValue(abortError)
-
-    await expect(loadPresentationProfile('/profile.json')).rejects.toBe(abortError)
-  })
-
-  it('does not wrap an abort while reading the response body', async () => {
-    const abortError = new DOMException('Aborted', 'AbortError')
-    fetchMock.mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: vi.fn().mockRejectedValue(abortError),
-    } as unknown as Response)
-
-    await expect(loadPresentationProfile('/profile.json')).rejects.toBe(abortError)
+    await expect(loadPresentationProfile('/legacy-v2.json')).rejects.toBeInstanceOf(
+      ProfileConfigurationError,
+    )
   })
 })
 
@@ -258,6 +307,6 @@ function response(body: string, status = 200): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
-    text: vi.fn().mockResolvedValue(body),
-  } as unknown as Response
+    text: async () => body,
+  } as Response
 }

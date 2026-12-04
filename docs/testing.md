@@ -1,8 +1,8 @@
 # Testing
 
-The runtime currently has automated tests for the v2 configuration, shared map state, single and swipe presentations, and the embedding boundary. Browser-facing tests run with Vitest in a simulated browser environment provided by jsdom; checked-in configuration files are validated in a Node environment.
+The runtime currently has automated tests for the configuration schemas (map and feature definitions v2, presentation profiles v3), shared map state, the swipe widget, and the embedding boundary. Browser-facing tests run with Vitest in a simulated browser environment provided by jsdom; checked-in configuration files are validated in a Node environment.
 
-## Swipe Divider
+## Swipe Divider And Widget Panel
 
 `tests/SwipeDivider.spec.ts` contains four tests:
 
@@ -10,6 +10,8 @@ The runtime currently has automated tests for the v2 configuration, shared map s
 2. Arrow keys move the divider by 2 percentage points, while Shift plus an arrow key moves it by 10 percentage points.
 3. Movement is limited to 0-100%, Home selects 0%, and End selects 100%.
 4. A disabled divider reports `aria-disabled="true"` and is removed from the tab order.
+
+`tests/SwipeWidgetPanel.spec.ts` verifies switching between Left and Right tabs, editing basemaps, overlays, and feature layers independently per side, collapsing the panel with Escape, and turning swipe off.
 
 These tests do not currently simulate pointer or touch dragging.
 
@@ -81,7 +83,7 @@ tree, console errors, and failed network requests.
 
 `tests/loadMapDefinition.spec.ts` covers resource, redirect, and relative tile-template URL resolution, unique IDs, protocol-specific WMS and WMTS placeholders, base-layer presence, zoom ordering, strict colors and schema errors, network failures, malformed JSON, and cancellation.
 
-`tests/resolveMapState.spec.ts` covers v2 state resolution, profile-base fallback, initial and session overlay order, shared swipe bases, side filtering, opacity overrides, duplicate source URLs, and state-store commands.
+`tests/resolveMapState.spec.ts` covers v3 profile state resolution, profile-base fallback, initial and session overlay order, swipe widget state (left mirroring main state, independent right basemap/overlays/feature layers, editing alongside swipe), opacity overrides, duplicate source URLs, and state-store commands.
 
 `tests/loadFeatureDefinition.spec.ts` covers feature-resource and popup-bundle
 URL resolution, redirect handling, localized values, template references, and

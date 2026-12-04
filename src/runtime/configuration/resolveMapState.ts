@@ -3,14 +3,21 @@ import { resolveLocalizedLayers, resolveLocalizedText } from '../localization/co
 import type {
   MapDefinitionV2,
   MapLayerV2,
-  MapPresentationV2,
-  PresentationProfileV2,
+  PresentationProfileV3,
   ResolvedFeatureDefinitionV2,
   ResolvedFeatureLayerV2,
   ResolvedMapLayerV2,
-  SwipeMapPresentationV2,
+  SwipeWidgetConfigV3,
 } from '../types'
 import { ProfileConfigurationError } from './loadPresentationProfile'
+
+export interface SwipeStateSnapshotV3 {
+  readonly active: boolean
+  readonly position: number
+  readonly rightBaseId: string
+  readonly rightOverlayIds: readonly string[]
+  readonly rightFeatureIds: readonly string[]
+}
 
 export interface MapStateSnapshotV2 {
   readonly baseId: string
@@ -19,29 +26,35 @@ export interface MapStateSnapshotV2 {
   readonly overlayOpacityOverridesById: Readonly<Record<string, number>>
   readonly featureIds: readonly string[]
   readonly featureOrder: readonly string[]
+  readonly swipe?: SwipeStateSnapshotV3
 }
 
 export interface ResolvedMapPaneV2 {
-  readonly label: string
+  readonly label?: string
   readonly base: ResolvedMapLayerV2
   readonly overlays: readonly ResolvedMapLayerV2[]
   readonly layers: readonly ResolvedMapLayerV2[]
   readonly features: readonly ResolvedFeatureLayerV2[]
   readonly effectiveOpacityByLayerId: Readonly<Record<string, number>>
+}
+
+export interface ResolvedSwipeCompositionV3 {
+  readonly enabled: boolean
+  readonly active: boolean
+  readonly allowLayerSelection: boolean
+  readonly position: number
+  readonly left: ResolvedMapPaneV2
+  readonly right: ResolvedMapPaneV2
 }
 
 export interface ResolvedMapCompositionV2 {
   readonly mapState: MapStateSnapshotV2
-  readonly presentation: MapPresentationV2['type']
   readonly base: ResolvedMapLayerV2
   readonly overlays: readonly ResolvedMapLayerV2[]
   readonly layers: readonly ResolvedMapLayerV2[]
   readonly features: readonly ResolvedFeatureLayerV2[]
   readonly effectiveOpacityByLayerId: Readonly<Record<string, number>>
-  readonly swipe?: {
-    readonly left: ResolvedMapPaneV2
-    readonly right: ResolvedMapPaneV2
-  }
+  readonly swipe?: ResolvedSwipeCompositionV3
 }
 
 export interface MapStateStoreV2 {
@@ -56,12 +69,17 @@ export interface MapStateStoreV2 {
   resetOverlayOpacity(layerId: string): void
   setFeatureVisible(layerId: string, visible: boolean): void
   moveFeature(layerId: string, direction: 'up' | 'down'): void
+  setSwipeActive(active: boolean): void
+  setSwipePosition(position: number): void
+  setSwipeRightBase(layerId: string): void
+  setSwipeRightOverlayVisible(layerId: string, visible: boolean): void
+  setSwipeRightFeatureVisible(layerId: string, visible: boolean): void
   subscribe(listener: (state: MapStateSnapshotV2) => void): () => void
 }
 
 export function resolveMapState(
   definition: MapDefinitionV2,
-  profile: PresentationProfileV2,
+  profile: PresentationProfileV3,
   profileResource: string,
   featureDefinition?: ResolvedFeatureDefinitionV2,
 ): MapStateSnapshotV2 {
@@ -78,9 +96,6 @@ export function resolveMapState(
   const visibleOverlayIds = new Set(overlayIds)
   const featureOrder = getFeatureOrder(featureDefinition)
   if (profile.editing?.enabled) {
-    if (profile.mapPresentation.type !== 'single') {
-      throw new ProfileConfigurationError(profileResource, '/editing/enabled', 'editing requires a single map')
-    }
     profile.editing.featureLayers.forEach((id, index) => {
       if (!featureOrder.includes(id)) {
         throw new ProfileConfigurationError(profileResource, '/editing/featureLayers/' + index, 'unknown feature layer: ' + id)
@@ -94,6 +109,16 @@ export function resolveMapState(
     profileResource,
   )
   const visibleFeatureIds = new Set(featureIds)
+  const swipe = resolveInitialSwipeState(
+    definition,
+    layersById,
+    base,
+    overlayOrder,
+    featureDefinition,
+    featureOrder,
+    profile.widgets?.swipe,
+    profileResource,
+  )
 
   return {
     baseId: base.id,
@@ -102,12 +127,13 @@ export function resolveMapState(
     overlayOpacityOverridesById: {},
     featureIds: featureOrder.filter((layerId) => visibleFeatureIds.has(layerId)),
     featureOrder,
+    ...(swipe ? { swipe } : {}),
   }
 }
 
 export function resolveMapComposition(
   definition: MapDefinitionV2,
-  profile: PresentationProfileV2,
+  profile: PresentationProfileV3,
   profileResource: string,
   requestedLocale = 'en',
   featureDefinition?: ResolvedFeatureDefinitionV2,
@@ -125,7 +151,7 @@ export function resolveMapComposition(
 
 export function composeMapLayers(
   definition: MapDefinitionV2,
-  profile: PresentationProfileV2,
+  profile: PresentationProfileV3,
   mapState: MapStateSnapshotV2,
   profileResource: string,
   requestedLocale = 'en',
@@ -176,7 +202,25 @@ export function composeMapLayers(
     definition.layers,
     mapState.overlayOpacityOverridesById,
   )
-  const presentation = profile.mapPresentation
+
+  const swipeConfig = profile.widgets?.swipe
+  const resolvedSwipe =
+    swipeConfig?.enabled && mapState.swipe
+      ? resolveSwipeComposition(
+          swipeConfig,
+          mapState.swipe,
+          base,
+          overlays,
+          features,
+          overlayOrder,
+          featureOrder,
+          resolvedLayersById,
+          resolvedFeatureLayersById,
+          mapState.overlayOpacityOverridesById,
+          requestedLocale,
+          profileResource,
+        )
+      : undefined
 
   return {
     mapState: {
@@ -186,35 +230,30 @@ export function composeMapLayers(
       overlayOrder,
       featureIds,
       featureOrder,
+      ...(resolvedSwipe
+        ? {
+            swipe: {
+              active: resolvedSwipe.active,
+              position: resolvedSwipe.position,
+              rightBaseId: resolvedSwipe.right.base.id,
+              rightOverlayIds: resolvedSwipe.right.overlays.map((layer) => layer.id),
+              rightFeatureIds: resolvedSwipe.right.features.map((layer) => layer.id),
+            },
+          }
+        : {}),
     },
-    presentation: presentation.type,
     base,
     overlays,
     layers,
     features,
     effectiveOpacityByLayerId,
-    ...(presentation.type === 'swipe'
-      ? {
-          swipe: resolveSwipePresentation(
-            definition,
-            presentation,
-            base,
-            overlays,
-            resolvedLayersById,
-            profileResource,
-            mapState.overlayOpacityOverridesById,
-            requestedLocale,
-            featureOrder,
-            features,
-          ),
-        }
-      : {}),
+    ...(resolvedSwipe ? { swipe: resolvedSwipe } : {}),
   }
 }
 
 export function createMapState(
   definition: MapDefinitionV2,
-  profile: PresentationProfileV2,
+  profile: PresentationProfileV3,
   profileResource: string,
   requestedLocale = 'en',
   featureDefinition?: ResolvedFeatureDefinitionV2,
@@ -295,7 +334,18 @@ export function createMapState(
 
       const visibleIds = new Set(currentState.overlayIds)
       const overlayIds = overlayOrder.filter((id) => visibleIds.has(id))
-      currentState = { ...currentState, overlayIds, overlayOrder }
+      const swipe = currentState.swipe
+        ? {
+            ...currentState.swipe,
+            rightOverlayIds: overlayOrder.filter((id) => currentState.swipe!.rightOverlayIds.includes(id)),
+          }
+        : undefined
+      currentState = {
+        ...currentState,
+        overlayIds,
+        overlayOrder,
+        ...(swipe ? { swipe } : {}),
+      }
       notify()
     },
     setOverlayOpacity(layerId, opacity) {
@@ -361,7 +411,69 @@ export function createMapState(
 
       const visibleIds = new Set(currentState.featureIds)
       const featureIds = featureOrder.filter((id) => visibleIds.has(id))
-      currentState = { ...currentState, featureIds, featureOrder }
+      const swipe = currentState.swipe
+        ? {
+            ...currentState.swipe,
+            rightFeatureIds: featureOrder.filter((id) => currentState.swipe!.rightFeatureIds.includes(id)),
+          }
+        : undefined
+      currentState = {
+        ...currentState,
+        featureIds,
+        featureOrder,
+        ...(swipe ? { swipe } : {}),
+      }
+      notify()
+    },
+    setSwipeActive(active) {
+      const swipe = requireSwipeState(currentState.swipe)
+      if (swipe.active === active) return
+      currentState = { ...currentState, swipe: { ...swipe, active } }
+      notify()
+    },
+    setSwipePosition(position) {
+      const swipe = requireSwipeState(currentState.swipe)
+      if (!Number.isFinite(position) || position < 0 || position > 100) {
+        throw new RangeError('Swipe position must be between 0 and 100')
+      }
+      if (swipe.position === position) return
+      currentState = { ...currentState, swipe: { ...swipe, position } }
+      notify()
+    },
+    setSwipeRightBase(layerId) {
+      const swipe = requireSwipeState(currentState.swipe)
+      const layersById = indexLayers(definition)
+      const base = resolveLayer(layersById, layerId, '/widgets/swipe/right/base', 'base', profileResource)
+      if (base.id === swipe.rightBaseId) return
+      currentState = { ...currentState, swipe: { ...swipe, rightBaseId: base.id } }
+      notify()
+    },
+    setSwipeRightOverlayVisible(layerId, visible) {
+      const swipe = requireSwipeState(currentState.swipe)
+      const layersById = indexLayers(definition)
+      resolveLayer(layersById, layerId, '/widgets/swipe/right/overlays', 'overlay', profileResource)
+
+      const visibleIds = new Set(swipe.rightOverlayIds)
+      if (visible) visibleIds.add(layerId)
+      else visibleIds.delete(layerId)
+
+      const rightOverlayIds = currentState.overlayOrder.filter((id) => visibleIds.has(id))
+      if (sameIds(rightOverlayIds, swipe.rightOverlayIds)) return
+      currentState = { ...currentState, swipe: { ...swipe, rightOverlayIds } }
+      notify()
+    },
+    setSwipeRightFeatureVisible(layerId, visible) {
+      const swipe = requireSwipeState(currentState.swipe)
+      const featureLayersById = indexFeatureLayers(featureDefinition)
+      resolveFeatureLayer(featureLayersById, layerId, '/widgets/swipe/right/featureLayers', profileResource)
+
+      const visibleIds = new Set(swipe.rightFeatureIds)
+      if (visible) visibleIds.add(layerId)
+      else visibleIds.delete(layerId)
+
+      const rightFeatureIds = currentState.featureOrder.filter((id) => visibleIds.has(id))
+      if (sameIds(rightFeatureIds, swipe.rightFeatureIds)) return
+      currentState = { ...currentState, swipe: { ...swipe, rightFeatureIds } }
       notify()
     },
     subscribe(listener) {
@@ -377,10 +489,17 @@ export function createMapState(
   }
 }
 
+function requireSwipeState(swipe: SwipeStateSnapshotV3 | undefined): SwipeStateSnapshotV3 {
+  if (!swipe) {
+    throw new Error('Swipe widget is not enabled')
+  }
+  return swipe
+}
+
 function resolveInitialBase(
   definition: MapDefinitionV2,
   layersById: ReadonlyMap<string, MapLayerV2>,
-  profile: PresentationProfileV2,
+  profile: PresentationProfileV3,
   profileResource: string,
 ): MapLayerV2 {
   if (profile.initialMapState.base !== undefined) {
@@ -404,91 +523,155 @@ function resolveInitialBase(
   )
 }
 
-function resolveSwipePresentation(
+function resolveInitialSwipeState(
   definition: MapDefinitionV2,
-  presentation: SwipeMapPresentationV2,
-  base: ResolvedMapLayerV2,
-  activeOverlays: readonly ResolvedMapLayerV2[],
-  layersById: ReadonlyMap<string, ResolvedMapLayerV2>,
-  profileResource: string,
-  opacityOverridesById: Readonly<Record<string, number>>,
-  requestedLocale: string,
+  layersById: ReadonlyMap<string, MapLayerV2>,
+  initialBase: MapLayerV2,
+  overlayOrder: readonly string[],
+  featureDefinition: ResolvedFeatureDefinitionV2 | undefined,
   featureOrder: readonly string[],
-  activeFeatures: readonly ResolvedFeatureLayerV2[],
-): {
-  readonly left: ResolvedMapPaneV2
-  readonly right: ResolvedMapPaneV2
-} {
+  swipeConfig: SwipeWidgetConfigV3 | undefined,
+  profileResource: string,
+): SwipeStateSnapshotV3 | undefined {
+  if (!swipeConfig) return undefined
+
+  const choices = swipeConfig.selectableLayers
+  for (const [index, id] of (choices?.basemaps ?? []).entries()) {
+    resolveLayer(layersById, id, `/widgets/swipe/selectableLayers/basemaps/${index}`, 'base', profileResource)
+  }
+  for (const [index, id] of (choices?.overlays ?? []).entries()) {
+    resolveLayer(layersById, id, `/widgets/swipe/selectableLayers/overlays/${index}`, 'overlay', profileResource)
+  }
+  resolveFeatureMembership(choices?.featureLayers ?? [], featureOrder, '/widgets/swipe/selectableLayers/featureLayers', profileResource)
+
+  if (!swipeConfig.enabled && swipeConfig.initiallyActive) {
+    throw new ProfileConfigurationError(
+      profileResource,
+      '/widgets/swipe/initiallyActive',
+      'cannot be true when the swipe widget is disabled',
+    )
+  }
+
+  const rightBase =
+    swipeConfig.right?.base !== undefined
+      ? resolveLayer(layersById, swipeConfig.right.base, '/widgets/swipe/right/base', 'base', profileResource)
+      : initialBase
+
+  const rightOverlayIds =
+    swipeConfig.right?.overlays !== undefined
+      ? resolveOverlayIds(
+          definition,
+          layersById,
+          swipeConfig.right.overlays,
+          '/widgets/swipe/right/overlays',
+          profileResource,
+        )
+      : []
+
+  const requestedRightFeatureIds = swipeConfig.right?.featureLayers ?? []
+  if (requestedRightFeatureIds.length > 0 && !featureDefinition) {
+    throw new ProfileConfigurationError(
+      profileResource,
+      '/widgets/swipe/right/featureLayers',
+      'requires a feature definition resource',
+    )
+  }
+  const rightFeatureMembership = resolveFeatureMembership(
+    requestedRightFeatureIds,
+    featureOrder,
+    '/widgets/swipe/right/featureLayers',
+    profileResource,
+  )
+  const rightFeatureIds = featureOrder.filter((layerId) => rightFeatureMembership.has(layerId))
+
+  if (!swipeConfig.enabled) return undefined
+
+  const visibleRightOverlayIds = new Set(rightOverlayIds)
+
   return {
-    left: resolveSwipeSide(
-      definition,
-      'left',
-      presentation.left,
-      base,
-      activeOverlays,
-      layersById,
-      profileResource,
-      opacityOverridesById,
-      requestedLocale,
-      featureOrder,
-      activeFeatures,
-    ),
-    right: resolveSwipeSide(
-      definition,
-      'right',
-      presentation.right,
-      base,
-      activeOverlays,
-      layersById,
-      profileResource,
-      opacityOverridesById,
-      requestedLocale,
-      featureOrder,
-      activeFeatures,
-    ),
+    active: swipeConfig.initiallyActive ?? false,
+    position: swipeConfig.initialPosition ?? 50,
+    rightBaseId: rightBase.id,
+    rightOverlayIds: overlayOrder.filter((layerId) => visibleRightOverlayIds.has(layerId)),
+    rightFeatureIds,
   }
 }
 
-function resolveSwipeSide(
-  definition: MapDefinitionV2,
-  side: 'left' | 'right',
-  configuredSide: SwipeMapPresentationV2['left'],
-  base: ResolvedMapLayerV2,
-  activeOverlays: readonly ResolvedMapLayerV2[],
-  layersById: ReadonlyMap<string, ResolvedMapLayerV2>,
-  profileResource: string,
+function resolveSwipeComposition(
+  swipeConfig: SwipeWidgetConfigV3,
+  swipeState: SwipeStateSnapshotV3,
+  leftBase: ResolvedMapLayerV2,
+  leftOverlays: readonly ResolvedMapLayerV2[],
+  leftFeatures: readonly ResolvedFeatureLayerV2[],
+  overlayOrder: readonly string[],
+  featureOrder: readonly string[],
+  resolvedLayersById: ReadonlyMap<string, ResolvedMapLayerV2>,
+  resolvedFeatureLayersById: ReadonlyMap<string, ResolvedFeatureLayerV2>,
   opacityOverridesById: Readonly<Record<string, number>>,
   requestedLocale: string,
-  featureOrder: readonly string[],
-  activeFeatures: readonly ResolvedFeatureLayerV2[],
-): ResolvedMapPaneV2 {
-  const membership = resolveOverlayIds(
-    definition,
-    layersById,
-    configuredSide.overlays,
-    `/mapPresentation/${side}/overlays`,
+  profileResource: string,
+): ResolvedSwipeCompositionV3 {
+  const rightBase = resolveLayer(
+    resolvedLayersById,
+    swipeState.rightBaseId,
+    '/widgets/swipe/right/base',
+    'base',
     profileResource,
   )
-  const membershipIds = new Set(membership)
-  const overlays = activeOverlays.filter((layer) => membershipIds.has(layer.id))
-  const featureMembershipIds = resolveFeatureMembership(
-    configuredSide.featureLayers ?? [],
-    featureOrder,
-    `/mapPresentation/${side}/featureLayers`,
+  const visibleRightOverlayIds = resolveOverlaySelection(
+    resolvedLayersById,
+    swipeState.rightOverlayIds,
+    '/widgets/swipe/right/overlays',
     profileResource,
   )
-  const features = featureOrder
-    .filter((layerId) => featureMembershipIds.has(layerId))
-    .map((layerId) => activeFeatures.find((layer) => layer.id === layerId))
-    .filter((layer): layer is ResolvedFeatureLayerV2 => layer !== undefined)
+  const rightOverlayIds = overlayOrder.filter((layerId) => visibleRightOverlayIds.has(layerId))
+  const rightOverlays = rightOverlayIds.map(
+    (layerId) => resolvedLayersById.get(layerId) as ResolvedMapLayerV2,
+  )
+  const visibleRightFeatureIds = resolveFeatureSelection(
+    resolvedFeatureLayersById,
+    swipeState.rightFeatureIds,
+    '/widgets/swipe/right/featureLayers',
+    profileResource,
+  )
+  const rightFeatureIds = featureOrder.filter((layerId) => visibleRightFeatureIds.has(layerId))
+  const rightFeatures = rightFeatureIds.map(
+    (layerId) => resolvedFeatureLayersById.get(layerId) as ResolvedFeatureLayerV2,
+  )
+
+  const leftLayers = [leftBase, ...leftOverlays]
+  const rightLayers = [rightBase, ...rightOverlays]
+
+  const leftLabel =
+    swipeConfig.left?.label !== undefined
+      ? resolveLocalizedText(swipeConfig.left.label, requestedLocale)
+      : undefined
+  const rightLabel =
+    swipeConfig.right?.label !== undefined
+      ? resolveLocalizedText(swipeConfig.right.label, requestedLocale)
+      : undefined
 
   return {
-    label: resolveLocalizedText(configuredSide.label, requestedLocale),
-    base,
-    overlays,
-    layers: [base, ...overlays],
-    features,
-    effectiveOpacityByLayerId: getEffectiveOpacityByLayerId([base, ...overlays], opacityOverridesById),
+    enabled: swipeConfig.enabled,
+    active: swipeState.active,
+    allowLayerSelection: swipeConfig.allowLayerSelection ?? true,
+    position: swipeState.position,
+    left: {
+      ...(leftLabel !== undefined ? { label: leftLabel } : {}),
+      base: leftBase,
+      overlays: leftOverlays,
+      layers: leftLayers,
+      features: leftFeatures,
+      effectiveOpacityByLayerId: getEffectiveOpacityByLayerId(leftLayers, opacityOverridesById),
+    },
+    right: {
+      ...(rightLabel !== undefined ? { label: rightLabel } : {}),
+      base: rightBase,
+      overlays: rightOverlays,
+      layers: rightLayers,
+      features: rightFeatures,
+      effectiveOpacityByLayerId: getEffectiveOpacityByLayerId(rightLayers, opacityOverridesById),
+    },
   }
 }
 
@@ -626,7 +809,7 @@ function getFeatureOrder(definition: ResolvedFeatureDefinitionV2 | undefined): r
 }
 
 function resolveInitialFeatureIds(
-  profile: PresentationProfileV2,
+  profile: PresentationProfileV3,
   definition: ResolvedFeatureDefinitionV2 | undefined,
   featureOrder: readonly string[],
   profileResource: string,

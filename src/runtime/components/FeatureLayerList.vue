@@ -4,6 +4,7 @@ import type { CSSProperties } from 'vue'
 
 import type { MapStateStoreV2, ResolvedMapCompositionV2 } from '../configuration/resolveMapState'
 import { useLocalization } from '../localization/locale'
+import MapControlIcon from './MapControlIcon.vue'
 import type { FeatureStyleV1, ResolvedFeatureLayerV2 } from '../types'
 
 const props = defineProps<{
@@ -73,7 +74,11 @@ function ruleForEntry(layer: ResolvedFeatureLayerV2, ruleId: string): FeatureSty
 
 <template>
   <details class="map-control map-control--features">
-    <summary class="map-control__summary">{{ localization.translate('feature.summary') }}</summary>
+    <summary class="map-control__summary">
+      <MapControlIcon name="features" />
+      <span>{{ localization.translate('feature.summary') }}</span>
+      <MapControlIcon name="chevron" class="map-control__chevron" />
+    </summary>
     <div
       class="map-control__body map-control__body--layers"
       role="group"
@@ -104,23 +109,25 @@ function ruleForEntry(layer: ResolvedFeatureLayerV2, ruleId: string): FeatureSty
               type="button"
               class="map-control__icon-button"
               :aria-label="localization.translate('feature.moveUp', { title: layer.title })"
+              :title="localization.translate('feature.up')"
               :disabled="disabled || index === 0"
               @click="moveFeature(layer.id, 'up')"
             >
-              {{ localization.translate('feature.up') }}
+              <MapControlIcon name="up" />
             </button>
             <button
               type="button"
               class="map-control__icon-button"
               :aria-label="localization.translate('feature.moveDown', { title: layer.title })"
+              :title="localization.translate('feature.down')"
               :disabled="disabled || index === orderedLayers.length - 1"
               @click="moveFeature(layer.id, 'down')"
             >
-              {{ localization.translate('feature.down') }}
+              <MapControlIcon name="down" />
             </button>
           </div>
         </div>
-        <div class="map-control__legend" :aria-label="localization.translate('feature.legend')">
+        <div v-if="layer.legend.length" class="map-control__legend" role="group" :aria-label="localization.translate('feature.legend')">
           <div v-for="entry in layer.legend" :key="entry.id" class="map-control__legend-entry">
             <span
               class="map-control__legend-swatch"

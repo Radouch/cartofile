@@ -33,53 +33,68 @@ const localizedTextValueSchema = {
   ],
 } as const
 
-const swipeSideSchema = {
+const layerChoices = { type: 'array', uniqueItems: true, items: layerIdSchema } as const
+
+const swipeWidgetSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['label', 'overlays'],
+  required: ['enabled'],
   properties: {
-    label: {
-      ...localizedTextValueSchema,
+    enabled: {
+      type: 'boolean',
     },
-    overlays: {
-      type: 'array',
-      items: layerIdSchema,
-      uniqueItems: true,
+    initiallyActive: {
+      type: 'boolean',
     },
-    featureLayers: {
-      type: 'array',
-      items: layerIdSchema,
-      uniqueItems: true,
+    initialPosition: {
+      type: 'number',
+      minimum: 0,
+      maximum: 100,
+    },
+    selectableLayers: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { basemaps: layerChoices, overlays: layerChoices, featureLayers: layerChoices },
+    },
+    allowLayerSelection: {
+      type: 'boolean',
+    },
+    left: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        label: {
+          ...localizedTextValueSchema,
+        },
+      },
+    },
+    right: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        label: {
+          ...localizedTextValueSchema,
+        },
+        base: layerIdSchema,
+        overlays: {
+          type: 'array',
+          items: layerIdSchema,
+          uniqueItems: true,
+        },
+        featureLayers: {
+          type: 'array',
+          items: layerIdSchema,
+          uniqueItems: true,
+        },
+      },
     },
   },
 } as const
 
-const mapPresentationSchema = {
-  type: 'object',
-  oneOf: [
-    {
-      additionalProperties: false,
-      required: ['type'],
-      properties: {
-        type: { const: 'single' },
-      },
-    },
-    {
-      additionalProperties: false,
-      required: ['type', 'left', 'right'],
-      properties: {
-        type: { const: 'swipe' },
-        left: swipeSideSchema,
-        right: swipeSideSchema,
-      },
-    },
-  ],
-} as const
-
 export const presentationProfileSchema = {
   $schema: 'http://json-schema.org/draft-07/schema#',
-  $id: 'presentation-profile.v2.schema.json',
-  title: 'CartoFile presentation profile v2',
+  $id: 'presentation-profile.v3.schema.json',
+  title: 'CartoFile presentation profile v3',
   definitions: {
     localizedText: localizedTextSchema,
   },
@@ -91,7 +106,6 @@ export const presentationProfileSchema = {
     'interactionMode',
     'projectionSwitcher',
     'initialView',
-    'mapPresentation',
     'initialMapState',
   ],
   properties: {
@@ -100,7 +114,7 @@ export const presentationProfileSchema = {
       minLength: 1,
     },
     schemaVersion: {
-      const: 2,
+      const: 3,
     },
     id: {
       type: 'string',
@@ -119,6 +133,7 @@ export const presentationProfileSchema = {
       minimum: 0,
       maximum: 40,
     },
+    desktopLayerControl: { enum: ['groups', 'button'] },
     projectionSwitcher: {
       type: 'boolean',
     },
@@ -184,7 +199,6 @@ export const presentationProfileSchema = {
         },
       ],
     },
-    mapPresentation: mapPresentationSchema,
     initialMapState: {
       type: 'object',
       additionalProperties: false,
@@ -208,6 +222,25 @@ export const presentationProfileSchema = {
           items: layerIdSchema,
           uniqueItems: true,
         },
+      },
+    },
+    widgets: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        search: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { photonEndpoint: { type: 'string', pattern: '^https?://' } },
+        },
+        measurement: {
+          oneOf: [
+            { type: 'boolean' },
+            { type: 'object', additionalProperties: false, required: ['tools'],
+              properties: { tools: { type: 'array', uniqueItems: true, minItems: 1, items: { enum: ['position', 'distance', 'area'] } } } },
+          ],
+        },
+        swipe: swipeWidgetSchema,
       },
     },
     editing: {

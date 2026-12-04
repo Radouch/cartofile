@@ -4,8 +4,8 @@ CartoFile keeps map content separate from presentation and instance
 state. A map definition declares the available base maps and overlays. An
 optional feature definition declares GeoJSON thematic layers, symbology,
 legends, and safe popup blocks. A presentation profile chooses the initial
-view, the single-map or swipe presentation, and the initial visible layer
-state.
+view, the initial visible layer state, and optional interactive widgets such as
+the swipe comparison widget.
 
 ## HTML Adapter
 
@@ -183,9 +183,9 @@ against the final feature-definition resource URL and must use HTTP(S).
   arbitrary attributes are not. External links use `target="_blank"` with
   `rel="noopener noreferrer"`.
 - Feature layers render above raster layers. Profiles own initial global
-  visibility and feature order, while swipe sides may independently select
-  which globally active feature layers they show.
-- A click or tap selects one feature globally. Single and swipe presentations
+  visibility and feature order, and the swipe widget may independently select
+  feature layers for its right pane.
+- A click or tap selects one feature globally. Single and active swipe views
   expose one shared popup with Close and Zoom-to-feature actions.
 - Feature hit testing uses an 8 CSS-pixel tolerance around the activation point.
   When overlapping candidates match, point geometries take precedence over line
@@ -197,16 +197,16 @@ The checked-in example uses
 `public/config/data/world.geojson` (derived from Natural Earth public-domain
 data), a local SVG symbol, and `public/config/features/popup-templates.html`.
 
-## Presentation Profile V2
+## Presentation Profile V3
 
-Profiles conform to `public/schemas/presentation-profile.v2.schema.json`.
+Profiles conform to `public/schemas/presentation-profile.v3.schema.json`.
 
-A single-map profile separates presentation from initial state:
+A profile separates initial view and layer state from optional widgets:
 
 ```json
 {
-  "$schema": "../../schemas/presentation-profile.v2.schema.json",
-  "schemaVersion": 2,
+  "$schema": "../../schemas/presentation-profile.v3.schema.json",
+  "schemaVersion": 3,
   "id": "single-standalone",
   "interactionMode": "direct",
   "clickTolerance": 8,
@@ -216,51 +216,63 @@ A single-map profile separates presentation from initial state:
     "zoom": 1.6,
     "projection": "mercator"
   },
-  "mapPresentation": {
-    "type": "single"
-  },
   "initialMapState": {
     "base": "osm-standard",
     "overlays": ["terrain-hillshade"]
   },
   "initialFeatureState": {
     "visible": ["world-places"]
+  },
+  "widgets": {
+    "swipe": {
+      "enabled": true,
+      "initiallyActive": false,
+      "allowLayerSelection": true
+    }
   }
 }
 ```
 
-An optional swipe presentation assigns overlays to panes while sharing the
-current base:
+The `widgets` object hosts optional interactive widgets. The `swipe` widget
+adds a vertical swipe comparison control next to the 2D/3D switcher and may
+start active with pre-configured right-pane layers:
 
 ```json
 {
-  "mapPresentation": {
-    "type": "swipe",
-    "left": {
-      "label": {
-        "en": "Terrain shading",
-        "cs": "Stínování terénu"
-      },
-      "overlays": ["terrain-hillshade"],
-      "featureLayers": ["world-places"]
-    },
-    "right": {
-      "label": {
-        "en": "Base map",
-        "cs": "Základní mapa"
-      },
-      "overlays": [],
-      "featureLayers": ["world-lines"]
-    }
-  },
   "initialMapState": {
     "base": "osm-standard",
     "overlays": ["terrain-hillshade"]
+  },
+  "initialFeatureState": {
+    "visible": ["world-places"]
+  },
+  "widgets": {
+    "swipe": {
+      "enabled": true,
+      "initiallyActive": true,
+      "initialPosition": 50,
+      "allowLayerSelection": true,
+      "left": {
+        "label": {
+          "en": "Terrain shading",
+          "cs": "Stínování terénu"
+        }
+      },
+      "right": {
+        "label": {
+          "en": "NASA Blue Marble",
+          "cs": "NASA Blue Marble"
+        },
+        "base": "nasa-blue-marble",
+        "overlays": [],
+        "featureLayers": ["world-lines"]
+      }
+    }
   }
 }
 ```
 
-- `schemaVersion` must be `2`.
+- `schemaVersion` must be `3`.
 - `clickTolerance` is optional: how many screen pixels around a click or tap
   count as hitting a feature, as a whole number from `0` to `40`. The default
   is `8`. When more than one feature is within that distance, the map shows a
@@ -271,21 +283,38 @@ current base:
 - `initialMapState.overlays` may be empty and may contain any subset of
   overlay definitions.
 - `initialFeatureState.visible` may be used only with a feature definition and
-  identifies the globally visible feature layers.
+  identifies the initially visible feature layers.
 - Initial overlay rendering order follows map-definition order. The layer list
   may change the order for the current map instance without mutating either
   configuration resource.
-- Swipe side membership is a presentation filter over global overlay
-  visibility. An inactive assigned overlay is not rendered.
-- The same overlay may be assigned to both sides.
-- Swipe feature membership is independent of overlay membership and may assign
-  the same feature layer to both sides.
-- Both swipe panes always use the shared current base.
-- A base-map control replaces the current base; it never appends another base.
+- `widgets.swipe.enabled` enables the Swipe button in the bottom-left corner.
+- `widgets.swipe.initiallyActive` (default `false`) starts the map with swipe
+  comparison active. It cannot be `true` when `enabled` is `false`.
+- `widgets.swipe.initialPosition` (default `50`) sets the initial vertical
+  divider position as a percentage from `0` to `100`.
+- `widgets.swipe.allowLayerSelection` (default `true`) lets readers choose
+  basemaps, overlays, and feature layers for each side in the swipe panel. When
+  `false`, the Swipe button toggles comparison on and off using the configured
+  layers.
+- The left swipe pane mirrors the main map's basemap, overlays, and feature
+  layers (synced with the layer panel).
+- The right swipe pane maintains its own basemap, overlay, and feature layer
+  selections independently of the main layer panel—layers selected for the right
+  pane render immediately without also needing to be enabled on the left. When
+  omitted, `right.base` defaults to the initial base layer and `right.overlays`
+  and `right.featureLayers` default to empty lists.
+- `widgets.swipe.left.label` and `widgets.swipe.right.label` are optional
+  localized strings; when omitted, the runtime uses localized "Left" and "Right"
+  labels.
+- A base-map control replaces the active base for that side; it never appends
+  another base.
 - XYZ, WMS, and WMTS overlays expose session opacity. Hillshade does not expose
-  opacity because MapLibre has no generic hillshade opacity property.
-- The layer list changes instance order, visibility, and supported opacity
-  state; it does not mutate either resource.
+  opacity because MapLibre has no generic hillshade opacity property. Global
+  overlay order, feature layer order, and overlay opacity apply to both swipe
+  panes.
+- The layer list and swipe widget change instance state only; they do not mutate
+  any configuration resource.
+- `editing` may be enabled alongside `widgets.swipe`.
 - Runtime controls use one shared bundled locale catalog; UI translations are
   not repeated in map definitions or profiles.
 - Runtime UI catalogs are maintained as JSON under
@@ -295,8 +324,8 @@ current base:
 - Base and overlay surfaces do not produce feature popups.
 
 Unknown properties and invalid cross-resource layer references are rejected
-before MapLibre starts. V1 resources are not silently reinterpreted by the v2
-runtime.
+before MapLibre starts. Outdated profile schemas (v1 and v2) are not silently
+reinterpreted by the v3 runtime.
 
 ## Projection
 
@@ -317,3 +346,38 @@ the area contains no basemap or raster-overlay data. This is fixed runtime
 no-data symbology: it is not a configurable map layer, is not included in layer
 controls or attribution, and does not prevent thematic GeoJSON features from
 rendering above it. The mask is hidden in Mercator.
+
+### Measurement tools
+
+Set `"measurement": true` inside the presentation profile's `widgets` object to enable Position, Distance and Area. The standalone example enables them. Position accepts decimal degrees or degrees, minutes and seconds. Distance and area use spherical measurements and offer metric, statute and nautical units. Each map keeps its own temporary measurement.
+
+### Search
+
+Set `widgets.search` to `{}` to search configured feature layers, including hidden layers and features outside the current view. Selecting a result turns on its layer and opens its popup. To enable geographic search, set `widgets.search.photonEndpoint` to a Photon search endpoint. Only an explicit geographic search sends the query to that service. The standalone example uses the [public Photon demo](https://github.com/komoot/photon#demo-server), which permits moderate traffic and offers no availability guarantee.
+
+### Choosing measurement tools, swipe choices and the layer control
+
+A profile can use the following settings together (the IDs below come from the example map):
+
+```json
+{
+  "desktopLayerControl": "button",
+  "widgets": {
+    "measurement": { "tools": ["distance", "area"] },
+    "swipe": {
+      "enabled": true,
+      "initiallyActive": true,
+      "initialPosition": 50,
+      "allowLayerSelection": true,
+      "selectableLayers": { "basemaps": [], "overlays": ["terrain-hillshade"], "featureLayers": [] },
+      "right": { "base": "osm-muted", "overlays": [], "featureLayers": ["world-lines"] }
+    }
+  }
+}
+```
+
+Measurement tools are listed in display order. The first is selected on opening. Available names are `position`, `distance` and `area`. Use `true` for all three and `false` to disable measurement.
+
+The swipe panel applies the same choices to both tabs. For each category, omit the property to offer every layer, provide IDs to offer a subset, or use an empty array to hide the category. This controls the choices in the swipe panel. Initial visibility is independent: fixed layers can remain visible during comparison. The left side starts from `initialMapState` and `initialFeatureState`; the right uses `widgets.swipe.right`. Without explicit right-side settings, it uses the initial base and no overlays or feature layers.
+
+Wide maps show separate layer groups by default (`desktopLayerControl: "groups"`). Choose `"button"` to open the groups from a single Layers button. Maps 600 CSS pixels wide or narrower always use the button.

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { MapDefinitionV2, PresentationProfileV2 } from '@/runtime/types'
+import type { MapDefinitionV2, PresentationProfileV3 } from '@/runtime/types'
 
 const mapDefinition: MapDefinitionV2 = {
   schemaVersion: 2,
@@ -44,8 +44,8 @@ const mapDefinition: MapDefinitionV2 = {
   ],
 }
 
-const singleProfile: PresentationProfileV2 = {
-  schemaVersion: 2,
+const singleProfile: PresentationProfileV3 = {
+  schemaVersion: 3,
   id: 'single-profile',
   interactionMode: 'cooperative',
   projectionSwitcher: true,
@@ -54,17 +54,34 @@ const singleProfile: PresentationProfileV2 = {
     zoom: 8,
     projection: 'globe',
   },
-  mapPresentation: { type: 'single' },
   initialMapState: { base: 'standard', overlays: ['imagery', 'terrain'] },
 }
 
-const swipeProfile: PresentationProfileV2 = {
+const swipeProfile: PresentationProfileV3 = {
   ...singleProfile,
   id: 'swipe-profile',
-  mapPresentation: {
-    type: 'swipe',
-    left: { label: 'Left view', overlays: ['imagery', 'terrain'] },
-    right: { label: 'Right view', overlays: ['imagery'] },
+  widgets: {
+    swipe: {
+      enabled: true,
+      initiallyActive: true,
+      allowLayerSelection: true,
+      left: { label: 'Left view' },
+      right: { label: 'Right view', base: 'standard', overlays: ['imagery'] },
+    },
+  },
+}
+
+const toggleableSwipeProfile: PresentationProfileV3 = {
+  ...singleProfile,
+  id: 'toggleable-swipe-profile',
+  widgets: {
+    swipe: {
+      enabled: true,
+      initiallyActive: false,
+      allowLayerSelection: true,
+      left: { label: 'Main view' },
+      right: { label: 'Compare view', base: 'alternate', overlays: [] },
+    },
   },
 }
 
@@ -78,13 +95,16 @@ const localizedMapDefinition: MapDefinitionV2 = {
   ],
 }
 
-const localizedSwipeProfile: PresentationProfileV2 = {
+const localizedSwipeProfile: PresentationProfileV3 = {
   ...swipeProfile,
   locale: 'cs',
-  mapPresentation: {
-    type: 'swipe',
-    left: { label: { en: 'Left view', cs: 'Levý pohled' }, overlays: ['imagery', 'terrain'] },
-    right: { label: { en: 'Right view', cs: 'Pravý pohled' }, overlays: ['imagery'] },
+  widgets: {
+    swipe: {
+      enabled: true,
+      initiallyActive: true,
+      left: { label: { en: 'Left view', cs: 'Levý pohled' } },
+      right: { label: { en: 'Right view', cs: 'Pravý pohled' }, overlays: ['imagery'] },
+    },
   },
 }
 
@@ -294,7 +314,7 @@ describe('createMap', () => {
     expect(container.querySelector('.map-runtime-root')?.getAttribute('lang')).toBe('cs')
     expect(container.textContent).toContain('Podkladová mapa')
     expect(container.textContent).toContain('Překryvné vrstvy')
-    expect(container.textContent).toContain('Levý pohled')
+    expect(container.querySelector('[role="separator"]')?.getAttribute('aria-valuetext')).toContain('Levý pohled')
     expect(container.textContent).toContain('Snímky')
     expect(container.textContent).toContain('Šedé polární oblasti')
     expect(createViewportController).toHaveBeenCalledWith(
@@ -326,14 +346,14 @@ describe('createMap', () => {
     expect(createViewportController).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        interactive: false,
+        interactive: true,
         layers: expect.objectContaining({
           layers: [mapDefinition.layers[0], mapDefinition.layers[2]],
         }),
       }),
     )
-    expect(container.textContent).toContain('Left view')
-    expect(container.textContent).toContain('Right view')
+    expect(container.textContent).not.toContain('Left view')
+    expect(container.textContent).not.toContain('Right view')
     expect(container.querySelector('[aria-hidden="true"][inert]')).not.toBeNull()
   })
 
@@ -344,7 +364,7 @@ describe('createMap', () => {
 
     container.querySelector<HTMLButtonElement>('[data-map-base-id="alternate"]')?.click()
     await nextTick()
-    expect(viewportInstances[0]?.setComposition).toHaveBeenLastCalledWith(
+    expect(viewportInstances[0]?.setLayers).toHaveBeenLastCalledWith(
       expect.objectContaining({ base: mapDefinition.layers[1] }),
     )
 
@@ -358,14 +378,14 @@ describe('createMap', () => {
       terrain.dispatchEvent(new Event('change', { bubbles: true }))
     }
     await nextTick()
-    expect(viewportInstances[0]?.setComposition).toHaveBeenLastCalledWith(
+    expect(viewportInstances[0]?.setLayers).toHaveBeenLastCalledWith(
       expect.objectContaining({
         layers: [mapDefinition.layers[1], mapDefinition.layers[2]],
       }),
     )
   })
 
-  it('updates both swipe panes from shared base and globally visible overlays', async () => {
+  it('updates left pane from MapLayerPanel while keeping right pane independent, and lets SwipeWidgetPanel edit right layers directly', async () => {
     loadPresentationProfile.mockResolvedValueOnce(swipeProfile)
     const container = document.createElement('div')
     const map = createMap(container, validOptions)
@@ -376,9 +396,7 @@ describe('createMap', () => {
     expect(viewportInstances[0]?.setLayers).toHaveBeenLastCalledWith(
       expect.objectContaining({ layers: [mapDefinition.layers[1], mapDefinition.layers[2], mapDefinition.layers[3]] }),
     )
-    expect(viewportInstances[1]?.setLayers).toHaveBeenLastCalledWith(
-      expect.objectContaining({ layers: [mapDefinition.layers[1], mapDefinition.layers[2]] }),
-    )
+    expect(viewportInstances[1]?.setLayers).not.toHaveBeenCalled()
 
     const overlayControl = container.querySelector<HTMLDetailsElement>('.map-control--overlays')
     if (overlayControl) overlayControl.open = true
@@ -392,9 +410,101 @@ describe('createMap', () => {
     expect(viewportInstances[0]?.setLayers).toHaveBeenLastCalledWith(
       expect.objectContaining({ layers: [mapDefinition.layers[1], mapDefinition.layers[3]] }),
     )
+    // Right pane still keeps its own imagery overlay without needing it enabled in MapLayerPanel
+    expect(viewportInstances[1]?.setLayers).not.toHaveBeenCalled()
+
+    // Open swipe panel via bottom-left button and change right basemap & overlays directly
+    container.querySelector<HTMLButtonElement>('[data-map-swipe-toggle]')?.click()
+    await nextTick()
+    container.querySelector<HTMLButtonElement>('[data-map-swipe-base-id="alternate"]')?.click()
+    await nextTick()
     expect(viewportInstances[1]?.setLayers).toHaveBeenLastCalledWith(
-      expect.objectContaining({ layers: [mapDefinition.layers[1]] }),
+      expect.objectContaining({ layers: [mapDefinition.layers[1], mapDefinition.layers[2]] }),
     )
+
+    const swipeTerrain = container.querySelector<HTMLInputElement>('[data-map-swipe-overlay-id="terrain"]')
+    if (swipeTerrain) {
+      swipeTerrain.checked = true
+      swipeTerrain.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    await nextTick()
+    expect(viewportInstances[1]?.setLayers).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        layers: [mapDefinition.layers[1], mapDefinition.layers[2], mapDefinition.layers[3]],
+      }),
+    )
+  })
+
+  it('activates swipe lazily from the bottom-left button, collapses panel while staying active, and disposes secondary on turn-off', async () => {
+    loadPresentationProfile.mockResolvedValueOnce(toggleableSwipeProfile)
+    const container = document.createElement('div')
+    const map = createMap(container, validOptions)
+    await map.ready
+
+    expect(createViewportController).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('.swipe-divider')).toBeNull()
+
+    const swipeButton = container.querySelector<HTMLButtonElement>('[data-map-swipe-toggle]')
+    expect(swipeButton).not.toBeNull()
+    swipeButton?.click()
+    await nextTick()
+    await nextTick()
+
+    expect(createViewportController).toHaveBeenCalledTimes(2)
+    expect(container.querySelector('.swipe-divider')).not.toBeNull()
+    expect(container.querySelector('.map-swipe-panel')).not.toBeNull()
+    const tabs = container.querySelectorAll('.map-swipe-panel [role="tab"]')
+    expect([...tabs].map(tab => tab.textContent?.trim())).toEqual(['Left', 'Right'])
+
+    // Collapsing panel hides settings but keeps swipe active
+    container.querySelector<HTMLButtonElement>('[data-map-swipe-hide]')?.click()
+    await nextTick()
+    expect(container.querySelector('.map-swipe-panel')).toBeNull()
+    expect(container.querySelector('.swipe-divider')).not.toBeNull()
+
+    // Clicking swipe button again reopens panel
+    swipeButton?.click()
+    await nextTick()
+    expect(container.querySelector('.map-swipe-panel')).not.toBeNull()
+
+    // Turning off swipe disposes secondary viewport and removes divider
+    container.querySelector<HTMLButtonElement>('[data-map-swipe-turn-off]')?.click()
+    await nextTick()
+    expect(container.querySelector('.map-swipe-panel')).toBeNull()
+    expect(container.querySelector('.swipe-divider')).toBeNull()
+    expect(disposeControllers).toHaveBeenCalledTimes(1)
+  })
+
+  it('toggles swipe directly without opening a panel when allowLayerSelection is false', async () => {
+    loadPresentationProfile.mockResolvedValueOnce({
+      ...toggleableSwipeProfile,
+      widgets: {
+        swipe: {
+          enabled: true,
+          initiallyActive: false,
+          allowLayerSelection: false,
+          right: { base: 'alternate' },
+        },
+      },
+    })
+    const container = document.createElement('div')
+    const map = createMap(container, validOptions)
+    await map.ready
+
+    const swipeButton = container.querySelector<HTMLButtonElement>('[data-map-swipe-toggle]')
+    expect(swipeButton?.getAttribute('aria-pressed')).toBe('false')
+
+    swipeButton?.click()
+    await nextTick()
+    await nextTick()
+    expect(swipeButton?.getAttribute('aria-pressed')).toBe('true')
+    expect(container.querySelector('.swipe-divider')).not.toBeNull()
+    expect(container.querySelector('.map-swipe-panel')).toBeNull()
+
+    swipeButton?.click()
+    await nextTick()
+    expect(swipeButton?.getAttribute('aria-pressed')).toBe('false')
+    expect(container.querySelector('.swipe-divider')).toBeNull()
   })
 
   it('shares overlay opacity and order changes across swipe panes', async () => {
@@ -430,9 +540,6 @@ describe('createMap', () => {
         layers: [mapDefinition.layers[0], mapDefinition.layers[3], mapDefinition.layers[2]],
       }),
     )
-    expect(viewportInstances[1]?.setLayers).toHaveBeenLastCalledWith(
-      expect.objectContaining({ layers: [mapDefinition.layers[0], mapDefinition.layers[2]] }),
-    )
   })
 
   it('exposes raster opacity and accessible reorder controls while excluding hillshade opacity', async () => {
@@ -463,7 +570,7 @@ describe('createMap', () => {
       imageryOpacity.dispatchEvent(new Event('input', { bubbles: true }))
     }
     await nextTick()
-    expect(viewportInstances[0]?.setComposition).toHaveBeenLastCalledWith(
+    expect(viewportInstances[0]?.setLayers).toHaveBeenLastCalledWith(
       expect.objectContaining({
         effectiveOpacityByLayerId: expect.objectContaining({ imagery: 0.35 }),
       }),
@@ -471,7 +578,7 @@ describe('createMap', () => {
 
     imageryMoveUp?.click()
     await nextTick()
-    expect(viewportInstances[0]?.setComposition).toHaveBeenLastCalledWith(
+    expect(viewportInstances[0]?.setLayers).toHaveBeenLastCalledWith(
       expect.objectContaining({
         layers: [mapDefinition.layers[0], mapDefinition.layers[3], mapDefinition.layers[2]],
       }),

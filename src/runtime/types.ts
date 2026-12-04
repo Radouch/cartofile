@@ -89,42 +89,59 @@ export interface MapDefinitionV2 {
   layers: readonly MapLayerV2[]
 }
 
-export interface SwipeSideV2 {
-  label: LocalizedTextValueV2
-  overlays: readonly string[]
+export interface SwipeWidgetLeftV3 {
+  label?: LocalizedTextValueV2
+}
+
+export interface SwipeWidgetRightV3 {
+  label?: LocalizedTextValueV2
+  base?: string
+  overlays?: readonly string[]
   featureLayers?: readonly string[]
 }
 
-export interface SingleMapPresentationV2 {
-  type: 'single'
+export type MeasurementTool = 'position' | 'distance' | 'area'
+export interface SwipeLayerChoices {
+  basemaps?: readonly string[]
+  overlays?: readonly string[]
+  featureLayers?: readonly string[]
 }
 
-export interface SwipeMapPresentationV2 {
-  type: 'swipe'
-  left: SwipeSideV2
-  right: SwipeSideV2
+export interface SwipeWidgetConfigV3 {
+  enabled: boolean
+  initiallyActive?: boolean
+  initialPosition?: number
+  selectableLayers?: SwipeLayerChoices
+  allowLayerSelection?: boolean
+  left?: SwipeWidgetLeftV3
+  right?: SwipeWidgetRightV3
 }
 
-export type MapPresentationV2 = SingleMapPresentationV2 | SwipeMapPresentationV2
+export interface WidgetsConfigV3 {
+  search?: { photonEndpoint?: string }
+  measurement?: boolean | { tools: readonly MeasurementTool[] }
+  swipe?: SwipeWidgetConfigV3
+}
 
 export interface InitialMapStateV2 {
   base?: string
   overlays: readonly string[]
 }
 
-export interface PresentationProfileV2 {
+export interface PresentationProfileV3 {
   $schema?: string
-  schemaVersion: 2
+  schemaVersion: 3
   id: string
   locale?: LocaleTag
   interactionMode: 'direct' | 'cooperative'
   /** Pixels around a click or tap that count as hitting a feature. Defaults to 8. */
   clickTolerance?: number
+  desktopLayerControl?: 'groups' | 'button'
   projectionSwitcher: boolean
   initialView: InitialView
-  mapPresentation: MapPresentationV2
   initialMapState: InitialMapStateV2
   initialFeatureState?: InitialFeatureStateV1
+  widgets?: WidgetsConfigV3
   editing?: { readonly enabled: boolean; readonly featureLayers: readonly string[] }
 }
 

@@ -25,6 +25,8 @@ const { createViewportController, viewportInstances } = vi.hoisted(() => {
     zoomOut: ReturnType<typeof vi.fn>
     setProjection: ReturnType<typeof vi.fn>
     setLayers: ReturnType<typeof vi.fn>
+    setEditVisuals: ReturnType<typeof vi.fn>
+    refreshEditableData: ReturnType<typeof vi.fn>
     dispose: ReturnType<typeof vi.fn>
   }
 
@@ -36,12 +38,15 @@ const { createViewportController, viewportInstances } = vi.hoisted(() => {
       getCamera: () => viewport.camera,
       setCamera: vi.fn((camera: Camera) => {
         viewport.camera = camera
+        options.callbacks.onCameraChange?.(camera)
       }),
       resize: vi.fn(),
       zoomIn: vi.fn(),
       zoomOut: vi.fn(),
       setProjection: vi.fn(),
       setLayers: vi.fn(),
+      setEditVisuals: vi.fn(),
+      refreshEditableData: vi.fn(),
       dispose: vi.fn(),
     }
     viewportInstances.push(viewport)
@@ -98,7 +103,7 @@ describe('swipe controller', () => {
     )
     expect(createViewportController).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ interactive: false, layers }),
+      expect.objectContaining({ interactive: true, layers }),
     )
 
     secondary.options.callbacks.onReady()
@@ -152,5 +157,81 @@ describe('swipe controller', () => {
     controller.dispose()
     expect(primary.dispose).toHaveBeenCalledOnce()
     expect(secondary.dispose).toHaveBeenCalledOnce()
+  })
+
+  it('mirrors movement from the right without feeding it back into the active gesture', () => {
+    const onCameraChange = vi.fn()
+    const controller = createSwipeController({
+      primaryContainer: document.createElement('div'),
+      secondaryContainer: document.createElement('div'),
+      initialView: { center: [20, 70], zoom: 6, projection: 'mercator' },
+      interactionMode: 'direct',
+      accessibleName: 'Map',
+      primaryLayers: layers,
+      secondaryLayers: layers,
+      callbacks: { onReady: vi.fn(), onWarning: vi.fn(), onFatal: vi.fn(), onCameraChange },
+    })
+    const [primary, secondary] = viewportInstances
+    if (!primary || !secondary) throw new Error('Expected two viewport instances')
+    expect(onCameraChange).not.toHaveBeenCalled()
+    secondary.setCamera.mockClear()
+
+    const camera = { center: [14, 50] as [number, number], zoom: 7, bearing: 0, pitch: 0 }
+    secondary.options.callbacks.onCameraChange?.(camera)
+
+    expect(primary.setCamera).toHaveBeenCalledExactlyOnceWith(camera)
+    expect(secondary.setCamera).not.toHaveBeenCalled()
+    expect(onCameraChange).toHaveBeenCalledExactlyOnceWith(camera)
+    controller.dispose()
+  })
+
+  it('attaches and detaches the secondary viewport lazily while syncing camera, projection, and editing visuals', () => {
+    const controller = createSwipeController({
+      primaryContainer: document.createElement('div'),
+      initialView: { center: [10, 50], zoom: 4, projection: 'mercator' },
+      interactionMode: 'direct',
+      accessibleName: 'Map',
+      primaryLayers: layers,
+      callbacks: { onReady: vi.fn(), onWarning: vi.fn(), onFatal: vi.fn() },
+    })
+
+    expect(viewportInstances).toHaveLength(1)
+    const primary = viewportInstances[0]!
+    primary.camera = { center: [14.4, 50.1], zoom: 9, bearing: 0, pitch: 0 }
+    controller.setProjection('globe')
+    controller.setEditVisuals({
+      position: [14.4, 50.1],
+      draggable: true,
+      shape: { kind: 'LineString', vertices: [[14, 50], [15, 51]], interactive: true },
+    })
+
+    controller.attachSecondary(document.createElement('div'), [{ ...layers[0]!, id: 'right-base' }], true)
+    expect(viewportInstances).toHaveLength(2)
+    const secondary = viewportInstances[1]!
+
+    expect(createViewportController).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        interactive: true,
+        initialView: { center: [14.4, 50.1], zoom: 9, projection: 'globe' },
+      }),
+    )
+    expect(secondary.setCamera).toHaveBeenCalledWith(primary.camera)
+    expect(secondary.setEditVisuals).toHaveBeenCalledWith(
+      expect.objectContaining({
+        draggable: false,
+        shape: expect.objectContaining({ interactive: false }),
+      }),
+    )
+
+    controller.refreshEditableData()
+    expect(primary.refreshEditableData).toHaveBeenCalledOnce()
+    expect(secondary.refreshEditableData).toHaveBeenCalledOnce()
+
+    controller.detachSecondary()
+    expect(secondary.dispose).toHaveBeenCalledOnce()
+
+    controller.dispose()
+    expect(primary.dispose).toHaveBeenCalledOnce()
   })
 })

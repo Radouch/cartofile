@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "presentation-profile.v2.schema.json",
-  "title": "CartoFile presentation profile v2",
+  "$id": "presentation-profile.v3.schema.json",
+  "title": "CartoFile presentation profile v3",
   "definitions": {
     "localizedText": {
       "type": "object",
@@ -23,14 +23,14 @@
   },
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "id", "interactionMode", "projectionSwitcher", "initialView", "mapPresentation", "initialMapState"],
+  "required": ["schemaVersion", "id", "interactionMode", "projectionSwitcher", "initialView", "initialMapState"],
   "properties": {
     "$schema": {
       "type": "string",
       "minLength": 1
     },
     "schemaVersion": {
-      "const": 2
+      "const": 3
     },
     "id": {
       "type": "string",
@@ -49,6 +49,7 @@
       "minimum": 0,
       "maximum": 40
     },
+    "desktopLayerControl": { "enum": ["groups", "button"] },
     "projectionSwitcher": {
       "type": "boolean"
     },
@@ -114,93 +115,6 @@
         }
       ]
     },
-    "mapPresentation": {
-      "type": "object",
-      "oneOf": [
-        {
-          "additionalProperties": false,
-          "required": ["type"],
-          "properties": {
-            "type": { "const": "single" }
-          }
-        },
-        {
-          "additionalProperties": false,
-          "required": ["type", "left", "right"],
-          "properties": {
-            "type": { "const": "swipe" },
-            "left": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["label", "overlays"],
-              "properties": {
-                "label": {
-                  "oneOf": [
-                    {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    {
-                      "$ref": "#/definitions/localizedText"
-                    }
-                  ]
-                },
-            "overlays": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9-]*$"
-              },
-              "uniqueItems": true
-            },
-            "featureLayers": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9-]*$"
-              },
-              "uniqueItems": true
-            }
-              }
-            },
-            "right": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["label", "overlays"],
-              "properties": {
-                "label": {
-                  "oneOf": [
-                    {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    {
-                      "$ref": "#/definitions/localizedText"
-                    }
-                  ]
-                },
-                "overlays": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "pattern": "^[a-z][a-z0-9-]*$"
-                  },
-                  "uniqueItems": true
-                },
-                "featureLayers": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "pattern": "^[a-z][a-z0-9-]*$"
-                  },
-                  "uniqueItems": true
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
     "initialMapState": {
       "type": "object",
       "additionalProperties": false,
@@ -232,6 +146,150 @@
             "pattern": "^[a-z][a-z0-9-]*$"
           },
           "uniqueItems": true
+        }
+      }
+    },
+    "widgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "search": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "photonEndpoint": { "type": "string", "pattern": "^https?://" } }
+        },
+        "measurement": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tools"
+              ],
+              "properties": {
+                "tools": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "minItems": 1,
+                  "items": {
+                    "enum": [
+                      "position",
+                      "distance",
+                      "area"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "swipe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "initiallyActive": {
+              "type": "boolean"
+            },
+            "initialPosition": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "selectableLayers": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "basemaps": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  }
+                },
+                "overlays": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  }
+                },
+                "featureLayers": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  }
+                }
+              }
+            },
+            "allowLayerSelection": {
+              "type": "boolean"
+            },
+            "left": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "$ref": "#/definitions/localizedText"
+                    }
+                  ]
+                }
+              }
+            },
+            "right": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "$ref": "#/definitions/localizedText"
+                    }
+                  ]
+                },
+                "base": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]*$"
+                },
+                "overlays": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "uniqueItems": true
+                },
+                "featureLayers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "uniqueItems": true
+                }
+              }
+            }
+          }
         }
       }
     },

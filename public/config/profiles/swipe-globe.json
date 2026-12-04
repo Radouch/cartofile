@@ -1,6 +1,6 @@
 {
-  "$schema": "../../schemas/presentation-profile.v2.schema.json",
-  "schemaVersion": 2,
+  "$schema": "../../schemas/presentation-profile.v3.schema.json",
+  "schemaVersion": 3,
   "id": "swipe-globe",
   "locale": "en",
   "interactionMode": "cooperative",
@@ -10,30 +10,34 @@
     "zoom": 1.3,
     "projection": "globe"
   },
-  "mapPresentation": {
-    "type": "swipe",
-    "left": {
-      "label": {
-        "en": "OpenStreetMap",
-        "cs": "OpenStreetMap"
-      },
-      "overlays": [],
-      "featureLayers": ["world-places", "world-lines"]
-    },
-    "right": {
-      "label": {
-        "en": "NASA Blue Marble",
-        "cs": "NASA Blue Marble"
-      },
-      "overlays": ["nasa-blue-marble-overlay"],
-      "featureLayers": ["world-lakes", "world-lines"]
-    }
-  },
   "initialMapState": {
     "base": "osm-standard",
-    "overlays": ["nasa-blue-marble-overlay"]
+    "overlays": []
   },
   "initialFeatureState": {
-    "visible": ["world-lakes", "world-lines", "world-places"]
+    "visible": ["world-places", "world-lines"]
+  },
+  "widgets": {
+    "swipe": {
+      "enabled": true,
+      "initiallyActive": true,
+      "initialPosition": 50,
+      "allowLayerSelection": true,
+      "left": {
+        "label": {
+          "en": "OpenStreetMap",
+          "cs": "OpenStreetMap"
+        }
+      },
+      "right": {
+        "label": {
+          "en": "NASA Blue Marble",
+          "cs": "NASA Blue Marble"
+        },
+        "base": "nasa-blue-marble",
+        "overlays": [],
+        "featureLayers": ["world-lakes", "world-lines"]
+      }
+    }
   }
 }

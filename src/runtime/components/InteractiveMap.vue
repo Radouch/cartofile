@@ -1,0 +1,641 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+
+import type {
+  MapStateStoreV2,
+  ResolvedMapCompositionV2,
+} from '../configuration/resolveMapState'
+import type { FeatureEditor } from '../editing/featureEditor'
+import { renderFeaturePopup, type RenderedFeaturePopupV2 } from '../featurePopup'
+import { useLocalization } from '../localization/locale'
+import { collectAttributions } from '../maplibre/createConfiguredStyle'
+import { createSwipeController, type SwipeController } from '../maplibre/swipeController'
+import type { MapWarning } from '../maplibre/viewportController'
+import type {
+  FeatureScreenPositionV1,
+  FeatureSelectionV1,
+  InitialView,
+  MapProjection,
+  ResolvedFeatureLayerV2,
+  ResolvedMapLayerV2,
+} from '../types'
+import type { Place } from '../search'
+import SearchPanel from './SearchPanel.vue'
+import type { WidgetsConfigV3 } from '../types'
+import MeasurementPanel from './MeasurementPanel.vue'
+import FeatureChooser from './FeatureChooser.vue'
+import FeatureEditingPanel, { type EditingMapView } from './FeatureEditingPanel.vue'
+import FeaturePopup from './FeaturePopup.vue'
+import MapAttribution from './MapAttribution.vue'
+import MapLayerPanel from './MapLayerPanel.vue'
+import MapNavigationControls from './MapNavigationControls.vue'
+import PolarNoDataNote from './PolarNoDataNote.vue'
+import SwipeDivider from './SwipeDivider.vue'
+import SwipeWidgetPanel from './SwipeWidgetPanel.vue'
+import { mapWarningMessageKeys } from './mapWarning'
+
+const props = defineProps<{
+  initialView: InitialView
+  interactionMode: 'direct' | 'cooperative'
+  /** Pixels around a click or tap that count as hitting a feature. */
+  clickTolerance?: number
+  search?: WidgetsConfigV3['search']
+  measurement?: WidgetsConfigV3['measurement']
+  swipeChoices?: import('../types').SwipeLayerChoices
+  desktopLayerControl?: import('../types').PresentationProfileV3['desktopLayerControl']
+  projectionSwitcher: boolean
+  layers: readonly ResolvedMapLayerV2[]
+  featureLayers: readonly ResolvedFeatureLayerV2[]
+  composition: ResolvedMapCompositionV2
+  stateStore: MapStateStoreV2
+  accessibleName: string
+  editor?: FeatureEditor
+  editingRequested?: boolean
+  editingError?: string
+  onReady: () => void
+  onFatal: (error: Error) => void
+}>()
+
+const primaryContainer = ref<HTMLElement>()
+const secondaryContainer = ref<HTMLElement>()
+const navigationControls = ref<InstanceType<typeof MapNavigationControls>>()
+const currentProjection = ref<MapProjection>(props.initialView.projection)
+const status = ref<'loading' | 'ready' | 'fatal'>('loading')
+const warning = ref<MapWarning>()
+const fatalMessage = ref('')
+const selectedFeature = ref<FeatureSelectionV1>()
+const selectedFeaturePosition = ref<FeatureScreenPositionV1>()
+const selectedPane = ref<'left' | 'right'>('left')
+/** Every feature near the last click, when there was more than one. */
+const featureChoices = ref<readonly FeatureSelectionV1[]>()
+const measuring = ref(false)
+const measurementPanel = ref<InstanceType<typeof MeasurementPanel>>()
+const editingOpen = ref(false)
+const editingPanel = ref<InstanceType<typeof FeatureEditingPanel>>()
+const narrow = ref(false)
+const cameraVersion = ref(0)
+const swipePanelOpen = ref(false)
+
+const localization = useLocalization()
+const instanceId = useId().replace(/[^A-Za-z0-9_-]/g, '')
+const polarNoDataNoteId = `map-polar-no-data-${instanceId}`
+const swipePanelId = `map-swipe-panel-${instanceId}`
+
+const swipe = computed(() => props.composition.swipe)
+const swipeEnabled = computed(() => Boolean(swipe.value?.enabled))
+const swipeActive = computed(() => Boolean(swipe.value?.enabled && swipe.value.active))
+const swipeAllowLayerSelection = computed(() => Boolean(swipe.value?.allowLayerSelection))
+const dividerPosition = computed({
+  get: () => swipe.value?.position ?? 50,
+  set: (value: number) => {
+    if (swipeEnabled.value) props.stateStore.setSwipePosition(value)
+  },
+})
+const leftSwipeLabel = computed(
+  () => swipe.value?.left.label ?? localization.value.translate('swipe.left'),
+)
+const rightSwipeLabel = computed(
+  () => swipe.value?.right.label ?? localization.value.translate('swipe.right'),
+)
+const secondaryClip = computed(() => `inset(0 0 0 ${dividerPosition.value}%)`)
+const secondaryInteractive = computed(
+  () => swipeActive.value && !editingOpen.value && !measuring.value && (swipe.value?.right.features.length ?? 0) > 0,
+)
+const attributions = computed(() =>
+  swipeActive.value && swipe.value
+    ? collectAttributions([swipe.value.left, swipe.value.right])
+    : collectAttributions([props.composition]),
+)
+const visibleFeatureLayers = computed<readonly ResolvedFeatureLayerV2[]>(() => {
+  if (!swipeActive.value || !swipe.value) return props.composition.features
+  const byId = new Map<string, ResolvedFeatureLayerV2>()
+  for (const layer of swipe.value.left.features) byId.set(layer.id, layer)
+  for (const layer of swipe.value.right.features) byId.set(layer.id, layer)
+  return [...byId.values()]
+})
+const selectedPopup = computed<RenderedFeaturePopupV2 | undefined>(() => {
+  const selection = selectedFeature.value
+  if (!selection) return undefined
+  const paneFeatures =
+    swipeActive.value && swipe.value
+      ? (selectedPane.value === 'right' ? swipe.value.right.features : swipe.value.left.features)
+      : props.composition.features
+  const layer = paneFeatures.find((candidate) => candidate.id === selection.layerId)
+  return layer ? renderFeaturePopup(layer, selection, localization.value.requestedLocale) : undefined
+})
+
+// The editor reaches the map through these few calls only.
+const editingView: EditingMapView = {
+  setEditVisuals: (visuals) => controller?.setEditVisuals(visuals),
+  setPlacing: (placing) => controller?.setPlacing(placing),
+  setPadding: (padding) => controller?.setPadding(padding),
+  showPoint: (coordinates, center, instant) => controller?.showPoint(coordinates, center, instant),
+  showBounds: (bounds) => controller?.showBounds(bounds),
+  getCenter: () => controller?.getCenter(),
+  project: (coordinates) => controller?.project(coordinates),
+  offsetPoint: (coordinates, dx, dy) => controller?.offsetPoint(coordinates, dx, dy),
+}
+
+let controller: SwipeController | undefined
+let resizeObserver: ResizeObserver | undefined
+
+function initializeIfVisible(): void {
+  if (controller || !primaryContainer.value) return
+
+  const bounds = primaryContainer.value.getBoundingClientRect()
+  if (bounds.width === 0 || bounds.height === 0) return
+
+  const initialSwipe = swipeActive.value && swipe.value && secondaryContainer.value ? swipe.value : undefined
+
+  controller = createSwipeController({
+    primaryContainer: primaryContainer.value,
+    ...(initialSwipe && secondaryContainer.value
+      ? {
+          secondaryContainer: secondaryContainer.value,
+          secondaryLayers: initialSwipe.right,
+        }
+      : {}),
+    initialView: props.initialView,
+    interactionMode: props.interactionMode,
+    ...(props.clickTolerance === undefined ? {} : { clickTolerance: props.clickTolerance }),
+    accessibleName: props.accessibleName,
+    locale: localization.value.mapLibreLocale,
+    primaryLayers: initialSwipe ? initialSwipe.left : props.composition,
+    primaryFeatureInteractive: true,
+    secondaryFeatureInteractive: true,
+    ...(props.editor ? { getEditableData: (id: string) => props.editor?.rendered.value.get(id) } : {}),
+    callbacks: {
+      onMapPoint(coordinates) {
+        if (measurementPanel.value?.addPoint(coordinates)) return true
+        return editingPanel.value?.handleMapPoint(coordinates) ?? false
+      },
+      ...(props.editor
+        ? {
+            onEditMove: (coordinates) => props.editor?.setPosition(coordinates),
+            onShapeChange: (vertices, final) => editingPanel.value?.handleShapeChange(vertices, final),
+          }
+        : {}),
+      onCameraChange() {
+        if (editingOpen.value) cameraVersion.value += 1
+      },
+      onReady() {
+        status.value = 'ready'
+        props.onReady()
+      },
+      onWarning(nextWarning) {
+        warning.value = nextWarning
+      },
+      onFatal(error) {
+        status.value = 'fatal'
+        fatalMessage.value = error.message
+        props.onFatal(error)
+      },
+      onFeatureSelect(pane, selection, position) {
+        clearChoices()
+        selectedPane.value = pane
+        selectedFeature.value = selection
+        selectedFeaturePosition.value = position
+      },
+      onFeatureChoices(pane, selections, position) {
+        const editor = props.editor
+        const choices =
+          editingOpen.value && editor
+            ? selections.filter(({ layerId, featureId }) =>
+                editor.targets.value.some(({ layer, key }) => layer.id === layerId && key === featureId),
+              )
+            : selections
+        clearChoices()
+        selectedPane.value = pane
+        selectedFeaturePosition.value = position
+        if (choices.length > 1) {
+          selectedFeature.value = undefined
+          featureChoices.value = choices
+        } else if (choices[0]) {
+          featureChoices.value = undefined
+          selectedFeature.value = choices[0]
+        } else {
+          closeFeaturePopup(!editingOpen.value)
+        }
+      },
+      onFeatureClear() {
+        closeFeaturePopup(!editingOpen.value)
+      },
+      onFeaturePosition(pane, position) {
+        if (selectedPane.value === pane) selectedFeaturePosition.value = position
+      },
+    },
+  })
+  syncPolarNoDataDescription()
+}
+
+function zoomIn(): void {
+  controller?.zoomIn()
+}
+
+function zoomOut(): void {
+  controller?.zoomOut()
+}
+
+function setProjection(projection: MapProjection): void {
+  if (status.value !== 'ready' || editingOpen.value || projection === currentProjection.value) return
+  controller?.setProjection(projection)
+  currentProjection.value = projection
+}
+
+function toggleSwipe(): void {
+  if (!swipeEnabled.value || status.value !== 'ready') return
+  if (!swipeActive.value) {
+    props.stateStore.setSwipeActive(true)
+    if (swipeAllowLayerSelection.value) {
+      swipePanelOpen.value = true
+    }
+    return
+  }
+
+  if (!swipeAllowLayerSelection.value) {
+    props.stateStore.setSwipeActive(false)
+    return
+  }
+
+  swipePanelOpen.value = !swipePanelOpen.value
+}
+
+function collapseSwipePanel(): void {
+  if (!swipePanelOpen.value) return
+  swipePanelOpen.value = false
+  void nextTick(() => navigationControls.value?.focusSwipeButton())
+}
+
+function turnOffSwipe(): void {
+  swipePanelOpen.value = false
+  if (swipeActive.value) {
+    props.stateStore.setSwipeActive(false)
+  }
+  void nextTick(() => navigationControls.value?.focusSwipeButton())
+}
+
+function syncPolarNoDataDescription(): void {
+  const described =
+    status.value === 'ready' && currentProjection.value === 'globe' ? polarNoDataNoteId : undefined
+
+  for (const container of [primaryContainer.value, secondaryContainer.value]) {
+    const canvas = container?.querySelector<HTMLElement>('.maplibregl-canvas')
+    if (!canvas) continue
+    if (described) {
+      canvas.setAttribute('aria-describedby', described)
+    } else {
+      canvas.removeAttribute('aria-describedby')
+    }
+  }
+}
+
+function dismissWarning(): void {
+  warning.value = undefined
+}
+
+function clearChoices(): void {
+  if (featureChoices.value) controller?.setHighlight(selectedPane.value, undefined)
+  featureChoices.value = undefined
+}
+
+function closeFeaturePopup(focus = true): void {
+  clearChoices()
+  selectedFeature.value = undefined
+  selectedFeaturePosition.value = undefined
+  if (focus) {
+    const container =
+      swipeActive.value && selectedPane.value === 'right'
+        ? secondaryContainer.value
+        : primaryContainer.value
+    container?.querySelector<HTMLElement>('.maplibregl-canvas')?.focus()
+  }
+}
+
+function showSearchPlace({ point: [lng, lat], bounds }: Place) {
+  closeFeaturePopup(false)
+  controller?.showBounds(bounds ?? [lng, lat, lng, lat], true)
+}
+
+async function showSearchFeature(selection: FeatureSelectionV1) {
+  props.stateStore.setFeatureVisible(selection.layerId, true)
+  await nextTick()
+  // Recenter without opening a feature popup over an active measurement.
+  controller?.zoomToFeature('left', selection, !measuring.value)
+}
+
+function chooseFeature(selection: FeatureSelectionV1): void {
+  selectedFeature.value = selection
+  // The popup keeps the chosen feature glowing, so it is clear which one it is about. The editor draws its own.
+  controller?.setHighlight(selectedPane.value, editingOpen.value ? undefined : selection.geometry)
+}
+
+function backToChoices(): void {
+  selectedFeature.value = undefined
+}
+
+function zoomToSelectedFeature(): void {
+  if (!selectedFeature.value) return
+  controller?.zoomToFeature(selectedPane.value, selectedFeature.value)
+}
+
+watch(editingOpen, () => {
+  // The editor offers only the features it can edit, so a list from before is out of date.
+  if (featureChoices.value && !selectedFeature.value) closeFeaturePopup(false)
+  else featureChoices.value = undefined
+  controller?.setHighlight('left', undefined)
+  controller?.setHighlight('right', undefined)
+})
+
+watch(
+  () => props.editor?.rendered.value,
+  () => {
+    controller?.refreshEditableData()
+    // The editor keeps its own selection, so only a visible popup needs closing when the data changes.
+    if (!editingOpen.value) closeFeaturePopup(false)
+  },
+)
+
+watch(
+  swipeActive,
+  (isActive) => {
+    if (!isActive) {
+      swipePanelOpen.value = false
+      if (selectedPane.value === 'right') closeFeaturePopup(false)
+      controller?.detachSecondary()
+    }
+  },
+)
+
+watch(
+  [swipeActive, secondaryContainer],
+  ([isActive, container]) => {
+    if (!isActive || !container || !controller || !swipe.value) return
+    controller.attachSecondary(container, swipe.value.right, true)
+    syncPolarNoDataDescription()
+  },
+  { flush: 'post' },
+)
+
+function samePaneComposition(
+  previous: {
+    readonly layers: readonly ResolvedMapLayerV2[]
+    readonly features: readonly ResolvedFeatureLayerV2[]
+    readonly effectiveOpacityByLayerId: Readonly<Record<string, number>>
+  } | undefined,
+  next: {
+    readonly layers: readonly ResolvedMapLayerV2[]
+    readonly features: readonly ResolvedFeatureLayerV2[]
+    readonly effectiveOpacityByLayerId: Readonly<Record<string, number>>
+  } | undefined,
+): boolean {
+  if (!previous || !next) return previous === next
+  if (
+    previous.layers.length !== next.layers.length ||
+    !previous.layers.every((layer, index) => layer.id === next.layers[index]?.id)
+  ) {
+    return false
+  }
+  if (
+    previous.features.length !== next.features.length ||
+    !previous.features.every((layer, index) => layer.id === next.features[index]?.id)
+  ) {
+    return false
+  }
+  const previousOpacityKeys = Object.keys(previous.effectiveOpacityByLayerId)
+  const nextOpacityKeys = Object.keys(next.effectiveOpacityByLayerId)
+  if (previousOpacityKeys.length !== nextOpacityKeys.length) return false
+  return previousOpacityKeys.every(
+    (key) => previous.effectiveOpacityByLayerId[key] === next.effectiveOpacityByLayerId[key],
+  )
+}
+
+watch(
+  () => props.composition,
+  (nextComposition, previousComposition) => {
+    const nextPrimary = nextComposition.swipe?.active ? nextComposition.swipe.left : nextComposition
+    const previousPrimary = previousComposition?.swipe?.active
+      ? previousComposition.swipe.left
+      : previousComposition
+    const primaryChanged = !samePaneComposition(previousPrimary, nextPrimary)
+
+    const nextSecondary = nextComposition.swipe?.active ? nextComposition.swipe.right : undefined
+    const previousSecondary = previousComposition?.swipe?.active
+      ? previousComposition.swipe.right
+      : undefined
+    const secondaryChanged =
+      nextSecondary !== undefined &&
+      previousSecondary !== undefined &&
+      !samePaneComposition(previousSecondary, nextSecondary)
+
+    if (primaryChanged || secondaryChanged) {
+      controller?.setComposition(
+        primaryChanged ? nextPrimary : undefined,
+        secondaryChanged ? nextSecondary : undefined,
+      )
+    }
+
+    const activePaneFeatures =
+      nextComposition.swipe?.active
+        ? selectedPane.value === 'right'
+          ? nextComposition.swipe.right.features
+          : nextComposition.swipe.left.features
+        : nextComposition.features
+
+    if (
+      selectedFeature.value &&
+      !activePaneFeatures.some((layer) => layer.id === selectedFeature.value?.layerId)
+    ) {
+      closeFeaturePopup(!editingOpen.value)
+    }
+  },
+)
+
+watch(
+  [status, currentProjection],
+  () => syncPolarNoDataDescription(),
+  { flush: 'post' },
+)
+
+onMounted(() => {
+  resizeObserver = new ResizeObserver(() => {
+    initializeIfVisible()
+    controller?.resize()
+    // Matches the container query that turns panels into bottom sheets.
+    narrow.value = (primaryContainer.value?.clientWidth ?? 0) <= 600
+  })
+
+  if (primaryContainer.value) resizeObserver.observe(primaryContainer.value)
+  initializeIfVisible()
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  controller?.dispose()
+})
+</script>
+
+<template>
+  <div
+    class="map-presentation"
+    :class="{
+      'map-presentation--layer-sheet': narrow || desktopLayerControl === 'button',
+      'map-presentation--editor-control': editingRequested || !!editor,
+      'map-presentation--single': !swipeActive,
+      'map-presentation--swipe': swipeActive,
+      'map-presentation--polar': status === 'ready' && currentProjection === 'globe',
+      'map-presentation--editing': editingOpen,
+      'map-presentation--editing-draft': editingOpen && !!editor?.draft.value,
+    }"
+    :aria-busy="status === 'loading'"
+  >
+    <div
+      ref="primaryContainer"
+      class="map-presentation__map"
+      :class="{ 'map-presentation__map--left': swipeActive }"
+    ></div>
+
+    <div
+      v-if="swipeActive"
+      class="map-presentation__secondary-clip"
+      :class="{ 'map-presentation__secondary-clip--interactive': secondaryInteractive }"
+      :style="{ clipPath: secondaryClip }"
+      :aria-hidden="secondaryInteractive ? undefined : 'true'"
+      :inert="!secondaryInteractive"
+    >
+      <div ref="secondaryContainer" class="map-presentation__map map-presentation__map--right"></div>
+    </div>
+
+    <SwipeDivider
+      v-if="swipeActive"
+      v-model="dividerPosition"
+      :disabled="status !== 'ready'"
+      :left-label="leftSwipeLabel"
+      :right-label="rightSwipeLabel"
+    />
+
+    <SearchPanel
+      v-if="search && status === 'ready' && !editingOpen"
+      :layers="featureLayers"
+      :edited="editor?.rendered.value"
+      :endpoint="search.photonEndpoint"
+      @feature="showSearchFeature"
+      @place="showSearchPlace"
+    />
+
+    <MapLayerPanel
+      :layers="layers"
+      :feature-layers="featureLayers"
+      :composition="composition"
+      :state-store="stateStore"
+      :disabled="status !== 'ready'"
+    />
+
+    <MapNavigationControls
+      ref="navigationControls"
+      :status="status"
+      :projection-switcher="projectionSwitcher && !editingOpen"
+      :projection="currentProjection"
+      :swipe-enabled="swipeEnabled"
+      :swipe-active="swipeActive"
+      :swipe-panel-open="swipePanelOpen"
+      :swipe-panel-id="swipePanelId"
+      :swipe-allow-layer-selection="swipeAllowLayerSelection"
+      @zoom-in="zoomIn"
+      @zoom-out="zoomOut"
+      @update:projection="setProjection"
+      @toggle-swipe="toggleSwipe"
+    >
+      <MeasurementPanel
+        v-if="measurement && status === 'ready' && !editingOpen"
+        ref="measurementPanel"
+        :tools="typeof measurement === 'object' ? measurement.tools : undefined"
+        :get-center="editingView.getCenter"
+        @active="measuring = $event; if ($event) closeFeaturePopup(false)"
+        @draw="(geometry) => { controller?.setHighlight('left', geometry); controller?.setHighlight('right', geometry) }"
+        @go="controller?.showPoint($event, true)"
+      />
+    </MapNavigationControls>
+
+    <SwipeWidgetPanel
+      :choices="swipeChoices"
+      v-if="swipeActive && swipeAllowLayerSelection && swipePanelOpen"
+      :id="swipePanelId"
+      :layers="layers"
+      :feature-layers="featureLayers"
+      :composition="composition"
+      :state-store="stateStore"
+      :disabled="status !== 'ready'"
+      @collapse="collapseSwipePanel"
+      @turn-off="turnOffSwipe"
+    />
+
+    <FeatureEditingPanel
+      v-if="status === 'ready' && currentProjection === 'mercator' && editor"
+      ref="editingPanel"
+      :editor="editor"
+      :visible-layers="visibleFeatureLayers"
+      :selection="selectedFeature"
+      :narrow="narrow"
+      :view="editingView"
+      :camera-version="cameraVersion"
+      @visibility="editingOpen = $event"
+      @clear-selection="closeFeaturePopup(false)"
+    />
+    <p
+      v-else-if="status === 'ready' && editingRequested"
+      class="map-editing__unavailable"
+      role="status"
+    >
+      {{ localization.translate(editor ? 'editing.requires2D' : 'editing.unavailable') }}
+      {{ editingError }}
+    </p>
+
+    <p v-if="status === 'loading'" class="map-presentation__status" role="status">
+      {{ localization.translate('map.loading') }}
+    </p>
+    <p v-else-if="status === 'fatal'" class="map-presentation__status map-presentation__status--error" role="alert">
+      {{ localization.translate('map.startError') }} {{ fatalMessage }}
+    </p>
+    <div v-if="warning && status !== 'fatal'" class="map-presentation__warning" role="status">
+      <span>{{ localization.translate(mapWarningMessageKeys[warning.kind]) }}</span>
+      <button
+        type="button"
+        class="map-presentation__warning-close"
+        :aria-label="localization.translate('map.dismissWarning')"
+        @click="dismissWarning"
+      >
+        <span aria-hidden="true">x</span>
+      </button>
+    </div>
+
+    <FeatureChooser
+      v-if="featureChoices && !selectedFeature && selectedFeaturePosition"
+      :choices="featureChoices"
+      :layers="visibleFeatureLayers"
+      :position="selectedFeaturePosition"
+      @choose="chooseFeature"
+      @close="closeFeaturePopup(!editingOpen)"
+      @highlight="controller?.setHighlight(selectedPane, $event)"
+    />
+    <p v-if="featureChoices && !selectedFeature" class="visually-hidden" role="status" aria-live="polite">
+      {{ localization.translate('feature.choicesAnnounced', { count: featureChoices.length }) }}
+    </p>
+    <FeaturePopup
+      v-if="!editingOpen && selectedPopup && selectedFeaturePosition"
+      :popup="selectedPopup"
+      :position="selectedFeaturePosition"
+      :choice-count="featureChoices?.length"
+      @close="closeFeaturePopup"
+      @back="backToChoices"
+      @zoom="zoomToSelectedFeature"
+    />
+    <p v-if="!editingOpen && selectedPopup" class="visually-hidden" role="status" aria-live="polite">
+      {{ localization.translate('feature.selected', { title: selectedPopup.title }) }}
+    </p>
+
+    <div class="map-presentation__bottom-info">
+      <PolarNoDataNote v-if="status === 'ready' && currentProjection === 'globe'" :id="polarNoDataNoteId" />
+      <MapAttribution :attributions="attributions" :label="localization.translate('map.attribution')" />
+    </div>
+  </div>
+</template>

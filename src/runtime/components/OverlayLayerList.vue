@@ -6,6 +6,7 @@ import type {
   ResolvedMapCompositionV2,
 } from '../configuration/resolveMapState'
 import { useLocalization } from '../localization/locale'
+import MapControlIcon from './MapControlIcon.vue'
 import { supportsLayerOpacity, type ResolvedMapLayerV2 } from '../types'
 
 const props = defineProps<{
@@ -61,7 +62,9 @@ function moveOverlay(layerId: string, direction: 'up' | 'down'): void {
 <template>
   <details class="map-control map-control--overlays">
     <summary class="map-control__summary">
-      {{ localization.translate('overlay.summary') }}
+      <MapControlIcon name="layers" />
+      <span>{{ localization.translate('overlay.summary') }}</span>
+      <MapControlIcon name="chevron" class="map-control__chevron" />
     </summary>
     <div
       class="map-control__body map-control__body--layers"
@@ -94,20 +97,22 @@ function moveOverlay(layerId: string, direction: 'up' | 'down'): void {
               class="map-control__icon-button"
               :data-map-overlay-move-up="layer.id"
               :aria-label="localization.translate('overlay.moveUp', { title: layer.title })"
+              :title="localization.translate('overlay.up')"
               :disabled="disabled || index === 0"
               @click="moveOverlay(layer.id, 'up')"
             >
-              {{ localization.translate('overlay.up') }}
+              <MapControlIcon name="up" />
             </button>
             <button
               type="button"
               class="map-control__icon-button"
               :data-map-overlay-move-down="layer.id"
               :aria-label="localization.translate('overlay.moveDown', { title: layer.title })"
+              :title="localization.translate('overlay.down')"
               :disabled="disabled || index === overlayLayers.length - 1"
               @click="moveOverlay(layer.id, 'down')"
             >
-              {{ localization.translate('overlay.down') }}
+              <MapControlIcon name="down" />
             </button>
           </div>
         </div>
