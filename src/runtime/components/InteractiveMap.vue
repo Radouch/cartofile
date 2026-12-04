@@ -319,7 +319,8 @@ function showSearchPlace({ point: [lng, lat], bounds }: Place) {
 async function showSearchFeature(selection: FeatureSelectionV1) {
   props.stateStore.setFeatureVisible(selection.layerId, true)
   await nextTick()
-  controller?.zoomToFeature('left', selection, true)
+  // Recenter without opening a feature popup over an active measurement.
+  controller?.zoomToFeature('left', selection, !measuring.value)
 }
 
 function chooseFeature(selection: FeatureSelectionV1): void {
@@ -513,7 +514,7 @@ onBeforeUnmount(() => {
     />
 
     <SearchPanel
-      v-if="search && status === 'ready' && !editingOpen && !measuring"
+      v-if="search && status === 'ready' && !editingOpen"
       :layers="featureLayers"
       :edited="editor?.rendered.value"
       :endpoint="search.photonEndpoint"

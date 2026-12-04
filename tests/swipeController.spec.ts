@@ -38,6 +38,7 @@ const { createViewportController, viewportInstances } = vi.hoisted(() => {
       getCamera: () => viewport.camera,
       setCamera: vi.fn((camera: Camera) => {
         viewport.camera = camera
+        options.callbacks.onCameraChange?.(camera)
       }),
       resize: vi.fn(),
       zoomIn: vi.fn(),
@@ -102,7 +103,7 @@ describe('swipe controller', () => {
     )
     expect(createViewportController).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ interactive: false, layers }),
+      expect.objectContaining({ interactive: true, layers }),
     )
 
     secondary.options.callbacks.onReady()
@@ -158,6 +159,32 @@ describe('swipe controller', () => {
     expect(secondary.dispose).toHaveBeenCalledOnce()
   })
 
+  it('mirrors movement from the right without feeding it back into the active gesture', () => {
+    const onCameraChange = vi.fn()
+    const controller = createSwipeController({
+      primaryContainer: document.createElement('div'),
+      secondaryContainer: document.createElement('div'),
+      initialView: { center: [20, 70], zoom: 6, projection: 'mercator' },
+      interactionMode: 'direct',
+      accessibleName: 'Map',
+      primaryLayers: layers,
+      secondaryLayers: layers,
+      callbacks: { onReady: vi.fn(), onWarning: vi.fn(), onFatal: vi.fn(), onCameraChange },
+    })
+    const [primary, secondary] = viewportInstances
+    if (!primary || !secondary) throw new Error('Expected two viewport instances')
+    expect(onCameraChange).not.toHaveBeenCalled()
+    secondary.setCamera.mockClear()
+
+    const camera = { center: [14, 50] as [number, number], zoom: 7, bearing: 0, pitch: 0 }
+    secondary.options.callbacks.onCameraChange?.(camera)
+
+    expect(primary.setCamera).toHaveBeenCalledExactlyOnceWith(camera)
+    expect(secondary.setCamera).not.toHaveBeenCalled()
+    expect(onCameraChange).toHaveBeenCalledExactlyOnceWith(camera)
+    controller.dispose()
+  })
+
   it('attaches and detaches the secondary viewport lazily while syncing camera, projection, and editing visuals', () => {
     const controller = createSwipeController({
       primaryContainer: document.createElement('div'),
@@ -185,7 +212,7 @@ describe('swipe controller', () => {
     expect(createViewportController).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        interactive: false,
+        interactive: true,
         initialView: { center: [14.4, 50.1], zoom: 9, projection: 'globe' },
       }),
     )

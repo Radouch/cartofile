@@ -6,6 +6,7 @@ import type {
   ResolvedMapCompositionV2,
 } from '../configuration/resolveMapState'
 import { useLocalization } from '../localization/locale'
+import MapControlIcon from './MapControlIcon.vue'
 import type { ResolvedFeatureLayerV2, ResolvedMapLayerV2 } from '../types'
 import BasemapGallery from './BasemapGallery.vue'
 import FeatureLayerList from './FeatureLayerList.vue'
@@ -50,10 +51,7 @@ function closeSheet(): void {
     :aria-controls="panelId"
     @click="sheetOpen ? closeSheet() : openSheet()"
   >
-    <svg class="map-layer-toggle__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <path d="M10 2.5 18 7l-8 4.5L2 7z" />
-      <path d="m3.6 10.4 6.4 3.6 6.4-3.6L18 11.3l-8 4.5-8-4.5z" />
-    </svg>
+    <MapControlIcon name="layers" />
     <span>{{ localization.translate('layers.open') }}</span>
   </button>
 
@@ -66,7 +64,8 @@ function closeSheet(): void {
     @keydown.esc.stop="closeSheet"
   >
     <div class="map-layer-sheet__header">
-      <span class="map-layer-sheet__title">{{ localization.translate('layers.open') }}</span>
+      <MapControlIcon name="layers" />
+      <h2 class="map-layer-sheet__title">{{ localization.translate('layers.open') }}</h2>
       <button
         ref="closeButton"
         type="button"
@@ -74,9 +73,7 @@ function closeSheet(): void {
         :aria-label="localization.translate('layers.close')"
         @click="closeSheet"
       >
-        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-          <path d="m5 5 10 10M15 5 5 15" />
-        </svg>
+        <MapControlIcon name="close" />
       </button>
     </div>
     <BasemapGallery

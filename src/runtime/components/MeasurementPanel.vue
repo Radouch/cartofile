@@ -4,6 +4,7 @@ import type { Geometry } from 'geojson'
 import { roundCoordinate, type Coordinates } from '../editing/featureData'
 import { pathLength, ringArea, ringCrossesItself, shapeGeometry } from '../editing/geometry'
 import { useLocalization } from '../localization/locale'
+import MapControlIcon from './MapControlIcon.vue'
 
 import type { MeasurementTool as Mode } from '../types'
 
@@ -115,40 +116,236 @@ defineExpose({ addPoint })
 </script>
 
 <template>
-  <button ref="trigger" class="map-swipe-toggle" type="button" :aria-expanded="open" :aria-controls="panelId" @click="toggle">{{ t('measure.title') }}</button>
-  <section v-if="open" :id="panelId" class="map-measure" :aria-label="t('measure.title')" @keydown.esc.stop="toggle">
-    <div class="map-measure__row">
-      <select :aria-label="t('measure.title')" :value="mode" @change="changeMode(($event.target as HTMLSelectElement).value as Mode)">
-        <option v-for="item in modes" :key="item" :value="item">{{ t(`measure.${item}`) }}</option>
-      </select>
-      <button type="button" :aria-label="t('measure.close')" @click="toggle">×</button>
-    </div>
-    <p>{{ t(`measure.${mode}Hint`) }}</p>
-    <form v-if="mode === 'position'" @submit.prevent="go">
-      <label>{{ t('measure.lat') }}<input v-model="latitude" /></label>
-      <label>{{ t('measure.lng') }}<input v-model="longitude" /></label>
-      <button :disabled="!entered">{{ t('measure.go') }}</button>
-    </form>
-    <template v-else>
-      <button type="button" @click="addCenter">{{ t('measure.center') }}</button>
-      <label>{{ t('measure.unit') }}
-        <select v-model="unit"><option v-for="(_, symbol) in units" :key="symbol">{{ symbol }}</option></select>
+  <button
+    ref="trigger"
+    class="map-swipe-toggle"
+    :class="{ 'is-active': open }"
+    type="button"
+    :aria-expanded="open"
+    :aria-controls="panelId"
+    @click="toggle"
+  >
+    <svg class="map-swipe-toggle__icon map-measure__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M3 8h18v8H3zM7 8v4m4-4v3m4-3v4m4-4v3" />
+    </svg>
+    <span>{{ t('measure.title') }}</span>
+  </button>
+
+  <section v-if="open" :id="panelId" class="map-measure" :aria-labelledby="panelId + '-title'" @keydown.esc.stop="toggle">
+    <header class="map-swipe-panel__header">
+      <h2 :id="panelId + '-title'" class="map-swipe-panel__title">{{ t('measure.title') }}</h2>
+      <button class="map-swipe-panel__close map-measure__close" type="button" :aria-label="t('measure.close')" @click="toggle">
+        <MapControlIcon name="close" />
+      </button>
+    </header>
+
+    <fieldset v-if="modes.length > 1" class="map-measure__modes">
+      <legend class="visually-hidden">{{ t('measure.mode') }}</legend>
+      <label v-for="item in modes" :key="item" class="map-measure__mode">
+        <input class="visually-hidden" type="radio" :name="panelId + '-mode'" :value="item" :checked="mode === item" @change="changeMode(item)" />
+        <span>{{ t(`measure.${item}`) }}</span>
       </label>
-      <div class="map-measure__row">
-        <button type="button" :disabled="!points.length" @click="points.pop()">{{ t('editing.undoVertex') }}</button>
-        <button type="button" :disabled="!points.length" @click="clear">{{ t('measure.clear') }}</button>
+    </fieldset>
+
+    <div class="map-measure__body">
+      <p class="map-measure__hint">{{ t(`measure.${mode}Hint`) }}</p>
+
+      <div v-if="mode !== 'position' || result" class="map-measure__result" :class="{ 'is-invalid': invalid }">
+        <span class="map-measure__result-label">{{ t('measure.result') }}</span>
+        <span v-if="!result" class="map-measure__empty" aria-hidden="true">—</span>
+        <output aria-live="polite">{{ result }}</output>
       </div>
-    </template>
-    <output aria-live="polite">{{ result }}</output>
+
+      <form v-if="mode === 'position'" class="map-measure__position" @submit.prevent="go">
+        <div class="map-measure__coordinates">
+          <label>{{ t('measure.lat') }}<input v-model="latitude" autocomplete="off" spellcheck="false" placeholder="50.0870" /></label>
+          <label>{{ t('measure.lng') }}<input v-model="longitude" autocomplete="off" spellcheck="false" placeholder="14.4210" /></label>
+        </div>
+        <button class="map-measure__button map-measure__button--primary" :disabled="!entered">{{ t('measure.go') }}</button>
+      </form>
+      <template v-else>
+        <div class="map-measure__options">
+          <label>{{ t('measure.unit') }}
+            <select v-model="unit"><option v-for="(_, symbol) in units" :key="symbol">{{ symbol }}</option></select>
+          </label>
+          <button class="map-measure__button" type="button" @click="addCenter">{{ t('measure.center') }}</button>
+        </div>
+        <div class="map-measure__actions">
+          <button class="map-measure__button map-measure__button--quiet" type="button" :disabled="!points.length" @click="points.pop()">{{ t('measure.undo') }}</button>
+          <button class="map-measure__button map-measure__button--quiet" type="button" :disabled="!points.length" @click="clear">{{ t('measure.clear') }}</button>
+        </div>
+      </template>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.map-measure { position: absolute; bottom: calc(100% + .4rem); left: 0; width: min(17rem, 85cqw); max-height: 65cqh; overflow: auto; display: grid; gap: .45rem; padding: .7rem; background: var(--map-paper); color: var(--map-ink); border: 1px solid #999; border-radius: .3rem; font: .85rem/1.35 system-ui, sans-serif; }
-.map-measure p { margin: 0; }
-.map-measure form, .map-measure label { display: grid; gap: .2rem; }
-.map-measure form { gap: .4rem; }
-.map-measure__row { display: flex; justify-content: space-between; gap: .4rem; }
-.map-measure button, .map-measure select, .map-measure input { min-height: 2rem; min-width: 0; font: inherit; }
-.map-measure output { font-weight: 650; }
+.map-measure__icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map-measure {
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + .4rem);
+  left: 0;
+  width: min(20rem, calc(100cqw - 1.5rem));
+  max-height: min(26rem, 55svh);
+  overflow: auto;
+  background: var(--map-paper);
+  color: var(--map-ink);
+  border: 1px solid var(--map-control-border);
+  border-radius: var(--map-control-radius);
+  box-shadow: var(--map-control-panel-shadow);
+  font: .85rem/1.4 system-ui, sans-serif;
+}
+
+.map-measure__close { margin-left: auto; }
+.map-measure__modes {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--map-control-rule);
+  background: color-mix(in srgb, var(--map-ink) 5%, var(--map-paper));
+}
+
+.map-measure__mode {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.map-measure__mode + .map-measure__mode { border-left: 1px solid rgb(23 35 31 / 14%); }
+.map-measure__mode span {
+  display: grid;
+  min-height: 2.75rem;
+  place-items: center;
+  padding: .35rem .25rem;
+  border-bottom: 3px solid transparent;
+}
+
+.map-measure__mode input:checked + span {
+  border-bottom-color: var(--map-accent);
+  background: var(--map-paper);
+  font-weight: 750;
+}
+
+.map-measure__mode:hover span {
+  background: color-mix(in srgb, var(--map-ink) 7%, var(--map-paper));
+}
+
+.map-measure__body,
+.map-measure__position {
+  display: grid;
+  gap: .75rem;
+}
+
+.map-measure__body { padding: .8rem; }
+.map-measure__hint {
+  margin: 0;
+  color: var(--map-control-muted);
+}
+
+.map-measure__coordinates,
+.map-measure__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: .6rem;
+}
+
+.map-measure__coordinates label,
+.map-measure__options label {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: .3rem;
+  font-weight: 650;
+}
+
+.map-measure input:not([type='radio']),
+.map-measure select,
+.map-measure__button {
+  min-height: 2.5rem;
+  min-width: 0;
+  padding: .4rem .55rem;
+  border: 1px solid rgb(23 35 31 / 35%);
+  border-radius: .25rem;
+  background: var(--map-paper);
+  color: var(--map-ink);
+  font: inherit;
+}
+
+.map-measure__coordinates input,
+.map-measure__options select { width: 100%; }
+.map-measure__button { font-weight: 700; }
+.map-measure__button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--map-ink) 8%, var(--map-paper));
+}
+
+.map-measure__button--primary {
+  background: var(--map-ink);
+  color: var(--map-paper);
+}
+
+.map-measure__button--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--map-ink) 86%, var(--map-paper));
+}
+
+.map-measure__button:disabled { opacity: .52; }
+.map-measure__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .25rem;
+  border-top: 1px solid var(--map-control-rule);
+  padding-top: .25rem;
+}
+
+.map-measure__button--quiet {
+  border-color: transparent;
+  background: transparent;
+}
+
+.map-measure__result {
+  display: grid;
+  gap: .12rem;
+  padding: .55rem .65rem;
+  border-inline-start: 3px solid var(--map-accent);
+  border-radius: .2rem;
+  background: var(--map-control-accent-soft);
+}
+
+.map-measure__result-label { font-size: .75rem; font-weight: 650; }
+.map-measure output,
+.map-measure__empty {
+  overflow-wrap: anywhere;
+  font-size: 1.2rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-measure output:empty { margin-top: -.12rem; }
+.map-measure__result.is-invalid output { font-size: .85rem; }
+
+.map-measure input:focus-visible,
+.map-measure select:focus-visible,
+.map-measure__button:focus-visible,
+.map-measure__mode input:focus-visible + span {
+  outline: 2px solid #0a66c2;
+  outline-offset: -2px;
+}
+
+@container (max-width: 340px) {
+  .map-measure__coordinates { grid-template-columns: 1fr; }
+  .map-measure__mode span { font-size: .78rem; }
+}
 </style>

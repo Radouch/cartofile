@@ -6,6 +6,7 @@ import type {
   ResolvedMapCompositionV2,
 } from '../configuration/resolveMapState'
 import { useLocalization } from '../localization/locale'
+import MapControlIcon from './MapControlIcon.vue'
 import type { ResolvedFeatureLayerV2, ResolvedMapLayerV2 } from '../types'
 
 const props = defineProps<{
@@ -146,9 +147,7 @@ onMounted(() => {
           :aria-label="localization.translate('swipe.hidePanel')"
           @click="emit('collapse')"
         >
-          <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-            <path d="m5 5 10 10M15 5 5 15" />
-          </svg>
+          <MapControlIcon name="close" />
         </button>
       </div>
     </div>
@@ -187,7 +186,7 @@ onMounted(() => {
         </template>
       </dl>
       <div v-if="basemaps.length" class="map-swipe-panel__section">
-        <h3 class="map-swipe-panel__section-title">{{ localization.translate('swipe.basemaps') }}</h3>
+        <h3 class="map-swipe-panel__section-title"><MapControlIcon name="map" />{{ localization.translate('swipe.basemaps') }}</h3>
         <div class="map-swipe-panel__choices" role="group" :aria-label="localization.translate('swipe.basemaps')">
           <button
             v-for="layer in basemaps"
@@ -199,13 +198,14 @@ onMounted(() => {
             :disabled="disabled"
             @click="selectBase(layer.id)"
           >
-            {{ layer.title }}
+            <span>{{ layer.title }}</span>
+            <MapControlIcon name="check" class="map-control__selected" />
           </button>
         </div>
       </div>
 
       <div v-if="!choices?.overlays || overlayLayers.length" class="map-swipe-panel__section">
-        <h3 class="map-swipe-panel__section-title">{{ localization.translate('swipe.overlays') }}</h3>
+        <h3 class="map-swipe-panel__section-title"><MapControlIcon name="layers" />{{ localization.translate('swipe.overlays') }}</h3>
         <div
           v-if="overlayLayers.length > 0"
           class="map-swipe-panel__list"
@@ -233,7 +233,7 @@ onMounted(() => {
       </div>
 
       <div v-if="orderedFeatureLayers.length > 0" class="map-swipe-panel__section">
-        <h3 class="map-swipe-panel__section-title">{{ localization.translate('swipe.features') }}</h3>
+        <h3 class="map-swipe-panel__section-title"><MapControlIcon name="features" />{{ localization.translate('swipe.features') }}</h3>
         <div
           class="map-swipe-panel__list"
           role="group"

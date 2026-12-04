@@ -6,6 +6,7 @@ import type {
   ResolvedMapCompositionV2,
 } from '../configuration/resolveMapState'
 import { useLocalization } from '../localization/locale'
+import MapControlIcon from './MapControlIcon.vue'
 import type { ResolvedMapLayerV2 } from '../types'
 
 const props = defineProps<{
@@ -26,7 +27,11 @@ function selectBasemap(layerId: string): void {
 
 <template>
   <details class="map-control map-control--basemaps">
-    <summary class="map-control__summary">{{ localization.translate('basemap.summary') }}</summary>
+    <summary class="map-control__summary">
+      <MapControlIcon name="map" />
+      <span>{{ localization.translate('basemap.summary') }}</span>
+      <MapControlIcon name="chevron" class="map-control__chevron" />
+    </summary>
     <div
       class="map-control__body"
       role="group"
@@ -42,7 +47,8 @@ function selectBasemap(layerId: string): void {
         :disabled="disabled"
         @click="selectBasemap(layer.id)"
       >
-        {{ layer.title }}
+        <span>{{ layer.title }}</span>
+        <MapControlIcon name="check" class="map-control__selected" />
       </button>
       <p v-if="basemaps.length === 0" class="map-control__empty">
         {{ localization.translate('basemap.empty') }}

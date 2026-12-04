@@ -346,7 +346,7 @@ describe('createMap', () => {
     expect(createViewportController).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        interactive: false,
+        interactive: true,
         layers: expect.objectContaining({
           layers: [mapDefinition.layers[0], mapDefinition.layers[2]],
         }),

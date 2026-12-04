@@ -111,9 +111,34 @@ export function createSwipeController({
   let secondary: ViewportController | undefined
   let attachedSecondaryContainer: HTMLElement | undefined
 
-  const synchronizeCamera = (camera = primary?.getCamera()) => {
+  const withoutCameraSync = (update: () => void) => {
+    const wasSuspended = synchronizationSuspended
+    synchronizationSuspended = true
+    try {
+      update()
+    } finally {
+      synchronizationSuspended = wasSuspended
+    }
+  }
+
+  const mirrorCamera = (target: ViewportController | undefined, camera: ViewportCamera) => {
+    // MapLibre emits a move event from setCamera too. Do not send that event back to the
+    // pane driving the gesture, or it will interrupt the animation or cause a feedback loop.
+    withoutCameraSync(() => target?.setCamera(camera))
+  }
+
+  const synchronizeCamera = (report = false) => {
     if (disposed || synchronizationSuspended) return
-    if (camera) secondary?.setCamera(camera)
+    const camera = primary?.getCamera()
+    if (!camera) return
+    mirrorCamera(secondary, camera)
+    if (report) callbacks.onCameraChange?.(camera)
+  }
+
+  const onCameraChange = (pane: 'left' | 'right', camera: ViewportCamera) => {
+    if (disposed || synchronizationSuspended) return
+    mirrorCamera(pane === 'left' ? secondary : primary, camera)
+    callbacks.onCameraChange?.(camera)
   }
 
   const reportPrimaryReady = () => {
@@ -127,8 +152,7 @@ export function createSwipeController({
     onWarning: callbacks.onWarning,
     onFatal: callbacks.onFatal,
     onCameraChange(camera) {
-      synchronizeCamera(camera)
-      callbacks.onCameraChange?.(camera)
+      onCameraChange('left', camera)
     },
     onFeatureSelect(selection, position) {
       callbacks.onFeatureSelect?.('left', selection, position)
@@ -158,6 +182,9 @@ export function createSwipeController({
     onFatal(error) {
       callbacks.onWarning({ kind: 'map', message: error.message })
     },
+    onCameraChange(camera) {
+      onCameraChange('right', camera)
+    },
     onFeatureSelect(selection, position) {
       callbacks.onFeatureSelect?.('right', selection, position)
     },
@@ -177,6 +204,12 @@ export function createSwipeController({
     },
   }
 
+  const detachSecondary = () => {
+    attachedSecondaryContainer = undefined
+    secondary?.dispose()
+    secondary = undefined
+  }
+
   const attachSecondary = (
     container: HTMLElement,
     layers: RenderedComposition,
@@ -184,11 +217,7 @@ export function createSwipeController({
   ) => {
     if (disposed) return
     if (secondary && attachedSecondaryContainer === container) return
-    if (secondary) {
-      secondary.dispose()
-      secondary = undefined
-      attachedSecondaryContainer = undefined
-    }
+    detachSecondary()
 
     const camera = primary?.getCamera()
     const secondaryInitialView: InitialView = camera
@@ -204,24 +233,17 @@ export function createSwipeController({
         accessibleName,
         locale,
         layers,
-        interactive: false,
+        interactive: true,
         featureInteractive,
         ...(getEditableData ? { getEditableData } : {}),
         callbacks: secondaryCallbacks,
       })
       attachedSecondaryContainer = container
-      if (camera) secondary.setCamera(camera)
+      if (camera) mirrorCamera(secondary, camera)
       if (lastEditVisuals) secondary.setEditVisuals?.(toSecondaryEditVisuals(lastEditVisuals))
     } catch (error) {
       callbacks.onWarning({ kind: 'map', message: toMapError(error).message })
     }
-  }
-
-  const detachSecondary = () => {
-    if (!secondary) return
-    secondary.dispose()
-    secondary = undefined
-    attachedSecondaryContainer = undefined
   }
 
   try {
@@ -249,9 +271,11 @@ export function createSwipeController({
 
   const resize = () => {
     if (disposed) return
-    primary?.resize()
-    secondary?.resize()
-    synchronizeCamera()
+    withoutCameraSync(() => {
+      primary?.resize()
+      secondary?.resize()
+    })
+    synchronizeCamera(true)
   }
   const zoomIn = () => {
     if (disposed) return
@@ -264,15 +288,11 @@ export function createSwipeController({
   const setProjection = (projection: MapProjection) => {
     if (disposed) return
     currentProjection = projection
-    synchronizationSuspended = true
-    try {
+    withoutCameraSync(() => {
       primary?.setProjection(projection)
       secondary?.setProjection(projection)
-      synchronizeCamera()
-    } finally {
-      synchronizationSuspended = false
-    }
-    synchronizeCamera()
+    })
+    synchronizeCamera(true)
   }
   const setLayers = (
     nextPrimaryLayers?: RenderedComposition,
@@ -280,18 +300,10 @@ export function createSwipeController({
   ) => {
     if (disposed) return
     if (nextPrimaryLayers === undefined && nextSecondaryLayers === undefined) return
-    synchronizationSuspended = true
-    try {
-      if (nextPrimaryLayers !== undefined) {
-        primary?.setLayers(nextPrimaryLayers)
-      }
-      if (nextSecondaryLayers !== undefined) {
-        secondary?.setLayers(nextSecondaryLayers)
-      }
-      synchronizeCamera()
-    } finally {
-      synchronizationSuspended = false
-    }
+    withoutCameraSync(() => {
+      if (nextPrimaryLayers !== undefined) primary?.setLayers(nextPrimaryLayers)
+      if (nextSecondaryLayers !== undefined) secondary?.setLayers(nextSecondaryLayers)
+    })
     synchronizeCamera()
   }
 
@@ -309,17 +321,9 @@ export function createSwipeController({
     detachSecondary,
     zoomToFeature(pane, selection, select) {
       if (disposed) return
-      synchronizationSuspended = true
-      try {
-        const target = pane === 'left' ? primary : secondary
-        const other = pane === 'left' ? secondary : primary
-        if (select) target?.zoomToFeature(selection, true)
-        else target?.zoomToFeature(selection)
-        const camera = target?.getCamera()
-        if (camera) other?.setCamera(camera)
-      } finally {
-        synchronizationSuspended = false
-      }
+      const target = pane === 'left' ? primary : secondary
+      if (select) target?.zoomToFeature(selection, true)
+      else target?.zoomToFeature(selection)
     },
     setHighlight(pane, geometry) {
       if (disposed) return

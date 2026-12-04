@@ -3,6 +3,7 @@ import { ref } from 'vue'
 
 import type { MapProjection } from '../types'
 import { useLocalization } from '../localization/locale'
+import MapControlIcon from './MapControlIcon.vue'
 
 const props = defineProps<{
   status: 'loading' | 'ready' | 'fatal'
@@ -41,7 +42,7 @@ defineExpose({
       :disabled="status !== 'ready'"
       @click="emit('zoom-in')"
     >
-      +
+      <MapControlIcon name="plus" />
     </button>
     <button
       type="button"
@@ -50,7 +51,7 @@ defineExpose({
       :disabled="status !== 'ready'"
       @click="emit('zoom-out')"
     >
-      -
+      <MapControlIcon name="minus" />
     </button>
   </div>
 
