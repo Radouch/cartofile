@@ -679,7 +679,7 @@ describe('createMap', () => {
     expect(mercatorButton?.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('shows the fixed polar no-data note only for the globe projection', async () => {
+  it('shows the polar no-data note only for the globe projection', async () => {
     const container = document.createElement('div')
     const map = createMap(container, validOptions)
     await map.ready
@@ -695,6 +695,28 @@ describe('createMap', () => {
     await nextTick()
 
     expect(container.querySelector('.map-presentation__polar-note')).toBeNull()
+  })
+
+  it('dismisses the polar notice for the current map even after switching projections', async () => {
+    const container = document.createElement('div')
+    const map = createMap(container, validOptions)
+    await map.ready
+    await nextTick()
+
+    const close = container.querySelector<HTMLButtonElement>('button[aria-label="Dismiss polar areas notice"]')
+    expect(close).not.toBeNull()
+    close?.click()
+    await nextTick()
+    expect(container.querySelector('.map-presentation__polar-note')).toBeNull()
+    expect(container.querySelector('.map-presentation--polar')).toBeNull()
+
+    container.querySelector<HTMLButtonElement>('button[aria-label="Show 2D Mercator map"]')?.click()
+    await nextTick()
+    container.querySelector<HTMLButtonElement>('button[aria-label="Show 3D globe"]')?.click()
+    await nextTick()
+    expect(setProjectionControllers).toHaveBeenLastCalledWith('globe')
+    expect(container.querySelector('.map-presentation__polar-note')).toBeNull()
+    map.dispose()
   })
 
   it('hides the projection control when the profile disables it', async () => {

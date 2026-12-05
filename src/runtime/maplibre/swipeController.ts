@@ -68,7 +68,9 @@ export interface SwipeController {
     featureInteractive?: boolean,
   ): void
   detachSecondary(): void
-  zoomToFeature(pane: 'left' | 'right', selection: FeatureSelectionV1, select?: boolean): void
+  getCamera(): ViewportCamera | undefined
+  selectFeature(selection: FeatureSelectionV1): void
+  zoomToFeature(pane: 'left' | 'right', selection: FeatureSelectionV1, select?: boolean, pointZoom?: number): void
   setHighlight(pane: 'left' | 'right', geometry?: unknown): void
   refreshEditableData(): void
   setEditVisuals(visuals?: EditVisuals): void
@@ -319,10 +321,15 @@ export function createSwipeController({
     },
     attachSecondary,
     detachSecondary,
-    zoomToFeature(pane, selection, select) {
+    getCamera: () => primary?.getCamera(),
+    selectFeature(selection) {
+      if (!disposed) primary?.selectFeature(selection)
+    },
+    zoomToFeature(pane, selection, select, pointZoom) {
       if (disposed) return
       const target = pane === 'left' ? primary : secondary
-      if (select) target?.zoomToFeature(selection, true)
+      if (pointZoom !== undefined) target?.zoomToFeature(selection, select, pointZoom)
+      else if (select) target?.zoomToFeature(selection, true)
       else target?.zoomToFeature(selection)
     },
     setHighlight(pane, geometry) {
@@ -399,6 +406,8 @@ function createEmptyController(): SwipeController {
     setComposition() {},
     attachSecondary() {},
     detachSecondary() {},
+    getCamera: () => undefined,
+    selectFeature() {},
     zoomToFeature() {},
     setHighlight() {},
     refreshEditableData() {},

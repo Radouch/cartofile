@@ -231,7 +231,7 @@ export const presentationProfileSchema = {
         search: {
           type: 'object',
           additionalProperties: false,
-          properties: { photonEndpoint: { type: 'string', pattern: '^https?://' } },
+          properties: { photonEndpoint: { type: 'string', pattern: '^https?://' }, pointZoom: { type: 'number', minimum: 0, maximum: 22 } },
         },
         measurement: {
           oneOf: [

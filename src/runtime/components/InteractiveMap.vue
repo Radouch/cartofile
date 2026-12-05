@@ -11,6 +11,7 @@ import { useLocalization } from '../localization/locale'
 import { collectAttributions } from '../maplibre/createConfiguredStyle'
 import { createSwipeController, type SwipeController } from '../maplibre/swipeController'
 import type { MapWarning } from '../maplibre/viewportController'
+import { writeMapUrl } from '../mapUrl'
 import type {
   FeatureScreenPositionV1,
   FeatureSelectionV1,
@@ -36,6 +37,9 @@ import { mapWarningMessageKeys } from './mapWarning'
 
 const props = defineProps<{
   initialView: InitialView
+  syncUrl?: boolean
+  hasLinkedView?: boolean
+  linkedFeature?: FeatureSelectionV1
   interactionMode: 'direct' | 'cooperative'
   /** Pixels around a click or tap that count as hitting a feature. */
   clickTolerance?: number
@@ -63,6 +67,10 @@ const currentProjection = ref<MapProjection>(props.initialView.projection)
 const status = ref<'loading' | 'ready' | 'fatal'>('loading')
 const warning = ref<MapWarning>()
 const fatalMessage = ref('')
+const polarNoteDismissed = ref(false)
+const showPolarNote = computed(() =>
+  status.value === 'ready' && currentProjection.value === 'globe' && !polarNoteDismissed.value,
+)
 const selectedFeature = ref<FeatureSelectionV1>()
 const selectedFeaturePosition = ref<FeatureScreenPositionV1>()
 const selectedPane = ref<'left' | 'right'>('left')
@@ -138,6 +146,30 @@ const editingView: EditingMapView = {
 
 let controller: SwipeController | undefined
 let resizeObserver: ResizeObserver | undefined
+let addressTimer: number | undefined
+
+function scheduleAddressUpdate(): void {
+  if (!props.syncUrl || status.value !== 'ready') return
+  window.clearTimeout(addressTimer)
+  addressTimer = window.setTimeout(() => {
+    const camera = controller?.getCamera()
+    if (!camera || status.value !== 'ready') return
+    const { baseId, overlayIds, featureIds } = props.composition.mapState
+    const selection = editingOpen.value ? undefined : selectedFeature.value
+    const current = new URL(window.location.href)
+    const next = writeMapUrl(current, {
+      view: { center: camera.center, zoom: camera.zoom, projection: currentProjection.value },
+      layers: { base: baseId, overlays: [...overlayIds], features: [...featureIds] },
+      feature: selection?.linkId
+        ? { layerId: selection.layerId, id: selection.linkId, anchor: selection.anchor }
+        : undefined,
+    })
+    if (next.href !== current.href) window.history.replaceState(window.history.state, '', next)
+  }, 120)
+}
+
+watch([selectedFeature, currentProjection, () => props.composition.mapState, editingOpen], scheduleAddressUpdate)
+
 
 function initializeIfVisible(): void {
   if (controller || !primaryContainer.value) return
@@ -177,9 +209,18 @@ function initializeIfVisible(): void {
         : {}),
       onCameraChange() {
         if (editingOpen.value) cameraVersion.value += 1
+        scheduleAddressUpdate()
       },
       onReady() {
         status.value = 'ready'
+        void nextTick(() => {
+          const linked = props.linkedFeature
+          if (linked && !selectedFeature.value) {
+            if (props.hasLinkedView) controller?.selectFeature(linked)
+            else controller?.zoomToFeature('left', linked, true, props.search?.pointZoom)
+          }
+          scheduleAddressUpdate()
+        })
         props.onReady()
       },
       onWarning(nextWarning) {
@@ -275,8 +316,7 @@ function turnOffSwipe(): void {
 }
 
 function syncPolarNoDataDescription(): void {
-  const described =
-    status.value === 'ready' && currentProjection.value === 'globe' ? polarNoDataNoteId : undefined
+  const described = showPolarNote.value ? polarNoDataNoteId : undefined
 
   for (const container of [primaryContainer.value, secondaryContainer.value]) {
     const canvas = container?.querySelector<HTMLElement>('.maplibregl-canvas')
@@ -287,6 +327,11 @@ function syncPolarNoDataDescription(): void {
       canvas.removeAttribute('aria-describedby')
     }
   }
+}
+
+function dismissPolarNote(): void {
+  polarNoteDismissed.value = true
+  primaryContainer.value?.querySelector<HTMLElement>('.maplibregl-canvas')?.focus()
 }
 
 function dismissWarning(): void {
@@ -320,7 +365,7 @@ async function showSearchFeature(selection: FeatureSelectionV1) {
   props.stateStore.setFeatureVisible(selection.layerId, true)
   await nextTick()
   // Recenter without opening a feature popup over an active measurement.
-  controller?.zoomToFeature('left', selection, !measuring.value)
+  controller?.zoomToFeature('left', selection, !measuring.value, props.search?.pointZoom)
 }
 
 function chooseFeature(selection: FeatureSelectionV1): void {
@@ -451,7 +496,7 @@ watch(
 )
 
 watch(
-  [status, currentProjection],
+  showPolarNote,
   () => syncPolarNoDataDescription(),
   { flush: 'post' },
 )
@@ -469,8 +514,10 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.clearTimeout(addressTimer)
   resizeObserver?.disconnect()
   controller?.dispose()
+  controller = undefined
 })
 </script>
 
@@ -482,7 +529,7 @@ onBeforeUnmount(() => {
       'map-presentation--editor-control': editingRequested || !!editor,
       'map-presentation--single': !swipeActive,
       'map-presentation--swipe': swipeActive,
-      'map-presentation--polar': status === 'ready' && currentProjection === 'globe',
+      'map-presentation--polar': showPolarNote,
       'map-presentation--editing': editingOpen,
       'map-presentation--editing-draft': editingOpen && !!editor?.draft.value,
     }"
@@ -634,7 +681,7 @@ onBeforeUnmount(() => {
     </p>
 
     <div class="map-presentation__bottom-info">
-      <PolarNoDataNote v-if="status === 'ready' && currentProjection === 'globe'" :id="polarNoDataNoteId" />
+      <PolarNoDataNote v-if="showPolarNote" :id="polarNoDataNoteId" @dismiss="dismissPolarNote" />
       <MapAttribution :attributions="attributions" :label="localization.translate('map.attribution')" />
     </div>
   </div>

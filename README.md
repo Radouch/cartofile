@@ -1,7 +1,7 @@
 # CartoFile
 
 CartoFile turns a few configuration files into an interactive web map. You describe the base maps, your own
-GeoJSON data, how it looks and what its popups say in JSON files. CartoFile does the rest. The same map can fill a
+GeoJSON data, how it looks in JSON files and what its popups show in HTML templates. CartoFile does the rest. The same map can fill a
 whole page or sit inside an article, a museum website or another application.
 
 **[See the example map](https://radouch.github.io/cartofile/)**: capitals, geographic lines and large lakes of the
@@ -10,8 +10,8 @@ whole world, made with [Natural Earth](https://www.naturalearthdata.com/) data. 
 
 ## Why CartoFile
 
-- **No programming to make a map.** A map is three small JSON files and your GeoJSON data. Changing a colour, a
-  popup or the starting view means editing a file, not rebuilding the application.
+- **No programming to make a map.** A map uses JSON configuration, optional GeoJSON data and popup templates.
+  Changing a colour, popup or starting view means editing a file, not rebuilding the application.
 - **Runs on ordinary web hosting.** CartoFile is a set of static files. Upload them to any web space. No database,
   no server process and no account with a map provider are required.
 - **Standalone or embedded.** A map is a single `div` element that points to its configuration. A page can hold
@@ -20,8 +20,12 @@ whole world, made with [Natural Earth](https://www.naturalearthdata.com/) data. 
   configuration can never run JavaScript.
 - **Errors you can act on.** Every configuration file is validated when the map starts. An error names the file and
   the exact place that is wrong.
-- **Comparison and globe views.** A swipe divider compares two sets of layers over the same base map. A 2D/3D switch
-  shows the map as a globe.
+- **Search and measurement.** Search across thematic layers or narrow the results to one layer. Optionally add
+  geographic place search with Photon. Measure positions, distances and areas directly on the map.
+- **Share a map view.** Opt in to keeping the view and open feature in the address bar. Readers can copy the
+  browser URL to reopen the same view. See [sharing a view](docs/usage.md#share-the-current-view-from-the-address-bar).
+- **Comparison and globe views.** A swipe divider compares different base maps, overlays and thematic layers.
+  A 2D/3D switch shows the map as a globe.
 - **Multilingual.** The interface is available in English and Czech, and titles, legends and popup texts in the
   configuration can be translated.
 
@@ -62,6 +66,7 @@ The [installation guide](docs/installation.md) explains each step, including bui
   style="height: 480px"
   data-map-definition="./config/maps/map-definition.json"
   data-map-profile="./config/profiles/single-standalone.json"
+  data-map-sync-url
   data-feature-definition="./config/features/feature-definition.json"
   aria-label="Map of our field trips"
 ></div>
@@ -69,8 +74,10 @@ The [installation guide](docs/installation.md) explains each step, including bui
 
 - The **map definition** lists the base maps and overlays the reader can choose from.
 - The **presentation profile** chooses the starting view, the single or swipe layout and which layers are switched
-  on at the start.
+  on at the start, and enables optional tools such as search and measurement.
 - The optional **feature definition** points to your GeoJSON data and sets symbols, legend entries and popups.
+- The optional `data-map-sync-url` attribute lets this map use the page URL for sharing. Leave it off when
+  embedding multiple maps.
 
 The complete reference is in [docs/configuration.md](docs/configuration.md). JSON Schemas for all three files are
 in [public/schemas](public/schemas), so editors such as VS Code can check your files as you type.
@@ -80,7 +87,6 @@ in [public/schemas](public/schemas), so editors such as VS Code can check your f
 These are directions, not promises or dates:
 
 - Saving edited features back to their source and loading them again.
-- Map tools such as measuring distances and areas.
 - Importing and exporting GPX, KML and GeoJSON.
 - Styles that do not affect the page around an embedded map.
 - Better performance with larger datasets, and vector tiles.
@@ -90,7 +96,7 @@ Ideas and bug reports are welcome in [GitHub Issues](https://github.com/Radouch/
 
 ## Development
 
-You need [Node.js](https://nodejs.org/) 22 or newer.
+Use [Node.js](https://nodejs.org/) 24 LTS (24.15.0 or later in the 24.x line), as in CI.
 
 ```bash
 npm ci

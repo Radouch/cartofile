@@ -353,7 +353,7 @@ Set `"measurement": true` inside the presentation profile's `widgets` object to 
 
 ### Search
 
-Set `widgets.search` to `{}` to search configured feature layers, including hidden layers and features outside the current view. Selecting a result turns on its layer and opens its popup. To enable geographic search, set `widgets.search.photonEndpoint` to a Photon search endpoint. Only an explicit geographic search sends the query to that service. The standalone example uses the [public Photon demo](https://github.com/komoot/photon#demo-server), which permits moderate traffic and offers no availability guarantee.
+Set `widgets.search` to `{}` to search configured feature layers, including hidden layers and features outside the current view. With multiple feature layers, the search panel offers an optional layer filter; it searches all layers by default. Selecting a result turns on its layer and opens its popup. To enable geographic search, set `widgets.search.photonEndpoint` to a Photon search endpoint. Only an explicit geographic search sends the query to that service. Set `widgets.search.pointZoom` (0–22) to frame point results at a specific zoom, even if the viewer is already zoomed in. This does not change automatic fitting of lines or areas, or the zoom button in a feature popup. The standalone example uses the [public Photon demo](https://github.com/komoot/photon#demo-server), which permits moderate traffic and offers no availability guarantee.
 
 ### Choosing measurement tools, swipe choices and the layer control
 

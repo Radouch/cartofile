@@ -68,7 +68,7 @@ watch(() => [props.popup, props.position], focusPopup, { deep: true })
         :aria-label="localization.translate('feature.close')"
         @click="emit('close')"
       >
-        <span aria-hidden="true">x</span>
+        <span aria-hidden="true">×</span>
       </button>
     </header>
 
@@ -85,7 +85,11 @@ watch(() => [props.popup, props.position], focusPopup, { deep: true })
 
     <footer class="map-feature-popup__footer">
       <button type="button" class="map-feature-popup__zoom" @click="emit('zoom')">
-        {{ localization.translate('feature.zoomTo') }}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+          <circle cx="10.5" cy="10.5" r="6.5" />
+          <path d="m15.3 15.3 4.7 4.7M7.5 10.5h6M10.5 7.5v6" />
+        </svg>
+        <span>{{ localization.translate('feature.zoomTo') }}</span>
       </button>
     </footer>
   </article>

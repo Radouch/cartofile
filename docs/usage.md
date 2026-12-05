@@ -12,6 +12,7 @@ A map on a page is one `div` element with the class `cartofile`:
   class="cartofile"
   data-map-definition="./config/maps/map-definition.json"
   data-map-profile="./config/profiles/single-standalone.json"
+  data-map-sync-url
   data-feature-definition="./config/features/feature-definition.json"
   aria-label="Interactive world map"
 ></div>
@@ -28,6 +29,26 @@ A map on a page is one `div` element with the class `cartofile`:
 Paths in `data-…` attributes are relative to the page. Paths inside a configuration file are relative to that
 file. Every file starts with a `$schema` line, so editors such as VS Code check it against the JSON Schema while
 you type.
+
+## Share the current view from the address bar
+
+Enable `data-map-sync-url` on a standalone map, or pass `syncUrl: true` to `createMap`. Enable it on at most
+one map per page; other maps leave the host URL alone. Copy the address from the browser to share the center,
+zoom, projection, base map and visible layers. To share an open feature, give it a stable, unique top-level
+GeoJSON `id`. Closing the popup removes that feature from the URL.
+
+The URL changes in place, without adding browser history entries; other query parameters are preserved. Layer
+opacity, custom stacking and the right Swipe pane are not recorded.
+
+## Search and measurements
+
+Enable `widgets.search` in the presentation profile to search thematic layers. If there are multiple layers,
+the panel offers an **All layers** option and a filter for a single layer. The filter only changes search
+results, not the map. Set `widgets.search.pointZoom` to choose a zoom level for point results without changing
+the separate **Zoom to feature** button. Add a Photon endpoint only if you also want geographic place search.
+
+Enable `widgets.measurement` to let readers inspect coordinates, measure a route or measure an area. See the
+[widget configuration](configuration.md#measurement-tools) for available settings.
 
 ## Make your own map
 
@@ -100,6 +121,8 @@ with double braces and are always shown as plain text:
   <p v-if="exists(properties.description)">{{ properties.description | localized }}</p>
 </template>
 ```
+
+The runtime supplies popup typography and spacing; add page-specific styles in the map page’s stylesheet when needed. Wrap a related-links heading and its list in a `feature-links-group` container for compact spacing.
 
 The template language allows headings, paragraphs, bold and italic text, images, links, conditions and lists. It
 does not allow scripts, event handlers or HTML taken from the data. See the
