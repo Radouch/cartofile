@@ -41,8 +41,9 @@ CartoFile is young. Please check that these limits suit you before you build on 
   zoom-dependent styles and clustering are not available yet.
 - **Globe view is experimental.** Ordinary web map tiles end at about 85° north and south, so the polar areas of
   the globe are shown in grey.
-- **Embedding loads Bootstrap's global styles.** When you embed a map in your own page, Bootstrap's base styles can
-  change the look of the rest of the page. Scoped styles are planned.
+- **Embedded styles are isolated.** CartoFile uses Shadow DOM and does not load a global Bootstrap stylesheet.
+  Use the [documented theme variables or a map-only stylesheet](docs/usage.md#style-an-embedded-map)
+  to customize one map without affecting the page or other maps.
 - **Feature editing is experimental.** The code contains a foundation for editing points, lines and areas, but it
   is not part of the release package. See [the editing prototype](docs/feature-editing-prototype.md).
 - **Tile providers have their own terms.** The example uses public services such as the OpenStreetMap tile servers,
@@ -88,7 +89,6 @@ These are directions, not promises or dates:
 
 - Saving edited features back to their source and loading them again.
 - Importing and exporting GPX, KML and GeoJSON.
-- Styles that do not affect the page around an embedded map.
 - Better performance with larger datasets, and vector tiles.
 - More interface languages.
 

@@ -158,6 +158,8 @@ export interface CreateMapOptions {
   profile: string | URL
   featureDefinition?: string | URL
   editingIntegration?: EditingIntegration
+  /** Optional trusted, host-provided CSS loaded only inside this map. */
+  stylesheet?: string | URL
   /** Opt in one map per page to keeping its shareable view in the address bar. */
   syncUrl?: boolean
 }

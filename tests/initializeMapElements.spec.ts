@@ -6,6 +6,9 @@ vi.mock('@/runtime/createMap', () => ({ createMap }))
 
 import { initializeMapElements } from '@/initializeMapElements'
 
+const errorText = (host: Element | undefined) =>
+  host?.firstElementChild?.shadowRoot?.querySelector('[role="alert"]')?.textContent
+
 describe('initializeMapElements', () => {
   beforeEach(() => {
     createMap.mockReset().mockImplementation(() => ({
@@ -44,8 +47,7 @@ describe('initializeMapElements', () => {
     const maps = initializeMapElements(root)
 
     expect(maps).toHaveLength(1)
-    expect(root.children[0]?.textContent).toContain('Map profile attribute is missing')
-    expect(root.children[0]?.querySelector('[role="alert"]')).not.toBeNull()
+    expect(errorText(root.children[0])).toContain('Map profile attribute is missing')
     expect(createMap).toHaveBeenCalledOnce()
   })
 
@@ -64,8 +66,18 @@ describe('initializeMapElements', () => {
     const maps = initializeMapElements(root)
 
     expect(maps).toHaveLength(1)
-    expect(root.children[0]?.textContent).toContain('Invalid profile URL')
+    expect(errorText(root.children[0])).toContain('Invalid profile URL')
     expect(createMap).toHaveBeenCalledTimes(2)
+  })
+
+  it('passes an optional stylesheet only to the map', () => {
+    const root = document.createElement('div')
+    root.innerHTML = '<div class="cartofile" data-map-definition="map.json" data-map-profile="profile.json" data-map-stylesheet="./theme.css"></div>'
+    initializeMapElements(root)
+    expect(createMap).toHaveBeenCalledWith(root.children[0], {
+      mapDefinition: 'map.json', profile: 'profile.json', stylesheet: './theme.css',
+    })
+    expect(root.querySelector('link')).toBeNull()
   })
 
   it('is a no-op when the page has no map elements', () => {
@@ -80,7 +92,7 @@ describe('initializeMapElements', () => {
     root.innerHTML = '<div class="cartofile" data-map-profile="./profile.json"></div>'
 
     expect(initializeMapElements(root)).toEqual([])
-    expect(root.textContent).toContain('Map definition attribute is missing')
+    expect(errorText(root.children[0])).toContain('Map definition attribute is missing')
     expect(createMap).not.toHaveBeenCalled()
   })
 })

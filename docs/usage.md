@@ -122,7 +122,7 @@ with double braces and are always shown as plain text:
 </template>
 ```
 
-The runtime supplies popup typography and spacing; add page-specific styles in the map page’s stylesheet when needed. Wrap a related-links heading and its list in a `feature-links-group` container for compact spacing.
+The runtime supplies popup typography and spacing; use a [map-only stylesheet](#style-an-embedded-map) for custom template classes. Wrap a related-links heading and its list in a `feature-links-group` container for compact spacing.
 
 The template language allows headings, paragraphs, bold and italic text, images, links, conditions and lists. It
 does not allow scripts, event handlers or HTML taken from the data. See the
@@ -182,11 +182,37 @@ because a map takes the size of its container:
 ></div>
 ```
 
-`cartofile.js` and `cartofile.css` keep the same names in every release, so these lines do not change when you
-upgrade. Each map starts independently, and an error in one map does not stop the others.
+Each map starts independently, and an error in one map does not stop the others. The JavaScript includes the
+isolated UI stylesheet. The `cartofile.css` link is optional and kept for compatibility with existing embeds; it
+only applies a minimal sizing rule to the map host.
 
 For maps inside long pages, set `"interactionMode": "cooperative"` in the profile. The page then scrolls normally,
 and the map zooms with Ctrl (⌘ on a Mac) and the mouse wheel, or moves with two fingers on a touch screen.
+
+### Style an embedded map
+
+CartoFile renders inside Shadow DOM, in the same page and without an iframe. Broad page rules for headings,
+buttons and form fields no longer match the map UI, and CartoFile does not load Bootstrap on the host. The host
+page still sets the map element's size, and `rem` sizes continue to respect the document's root font size.
+
+Set theme variables on the map element (or on its enclosing page element to theme multiple maps):
+```css
+#expedition-map {
+  --cartofile-text-color: #203047;
+  --cartofile-panel-color: #fffaf0;
+  --cartofile-accent-color: #256c75;
+  --cartofile-link-color: #234f87;
+  --cartofile-control-radius: .55rem;
+  --cartofile-font-family: system-ui, sans-serif;
+}
+```
+
+These variables affect the CartoFile interface, not the colors of the basemap tiles or thematic features.
+For custom popup template classes or other deliberate CSS overrides, add
+`data-map-stylesheet="./franklin-popup.css"` to the particular map element, or pass
+`stylesheet: "./franklin-popup.css"` to `createMap`. The external stylesheet is loaded inside that map only.
+When upgrading an older embed, move any CSS selectors that target elements *inside* the map into that file.
+Built-in theme variables are the stable customization interface; internal control selectors may change.
 
 ### On another website
 

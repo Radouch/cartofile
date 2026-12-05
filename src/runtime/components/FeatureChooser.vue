@@ -65,7 +65,9 @@ function focusRow(index: number): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  const current = buttons().findIndex((button) => button === document.activeElement)
+  const root = element.value?.getRootNode()
+  const active = root instanceof ShadowRoot || root instanceof Document ? root.activeElement : undefined
+  const current = buttons().findIndex((button) => button === active)
   const moves: Record<string, number> = {
     ArrowDown: current + 1,
     ArrowUp: current < 0 ? -1 : current - 1,
