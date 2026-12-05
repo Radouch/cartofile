@@ -8,6 +8,10 @@ whole page or sit inside an article, a museum website or another application.
 whole world, made with [Natural Earth](https://www.naturalearthdata.com/) data. There is also an
 [embedding example](https://radouch.github.io/cartofile/embedded.html) with two maps inside an ordinary page.
 
+[![CartoFile Swipe comparison of the Great Lakes: OpenStreetMap on the left, NASA Blue Marble imagery on the right, and the same thematic layers on both sides.](docs/images/cartofile-swipe.jpg)](https://radouch.github.io/cartofile/)
+
+*Swipe comparison over the Great Lakes. The same thematic layers stay visible on both sides.*
+
 ## Why CartoFile
 
 - **No programming to make a map.** A map uses JSON configuration, optional GeoJSON data and popup templates.
@@ -41,8 +45,9 @@ CartoFile is young. Please check that these limits suit you before you build on 
   zoom-dependent styles and clustering are not available yet.
 - **Globe view is experimental.** Ordinary web map tiles end at about 85° north and south, so the polar areas of
   the globe are shown in grey.
-- **Embedding loads Bootstrap's global styles.** When you embed a map in your own page, Bootstrap's base styles can
-  change the look of the rest of the page. Scoped styles are planned.
+- **Embedded styles are isolated.** CartoFile uses Shadow DOM and does not load a global Bootstrap stylesheet.
+  Use the [documented theme variables or a map-only stylesheet](docs/usage.md#style-an-embedded-map)
+  to customize one map without affecting the page or other maps.
 - **Feature editing is experimental.** The code contains a foundation for editing points, lines and areas, but it
   is not part of the release package. See [the editing prototype](docs/feature-editing-prototype.md).
 - **Tile providers have their own terms.** The example uses public services such as the OpenStreetMap tile servers,
@@ -88,7 +93,6 @@ These are directions, not promises or dates:
 
 - Saving edited features back to their source and loading them again.
 - Importing and exporting GPX, KML and GeoJSON.
-- Styles that do not affect the page around an embedded map.
 - Better performance with larger datasets, and vector tiles.
 - More interface languages.
 

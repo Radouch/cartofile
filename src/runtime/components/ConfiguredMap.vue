@@ -54,7 +54,7 @@ const props = defineProps<{
 const profile = ref<PresentationProfileV3>()
 const initialView = ref<InitialView>()
 const linkedFeature = shallowRef<FeatureSelectionV1>()
-let hasLinkedView = false
+let keepInitialView = false
 const mapDefinition = ref<MapDefinitionV2>()
 const layers = ref<readonly ResolvedMapLayerV2[]>([])
 const featureDefinition = ref<ResolvedFeatureDefinitionV2>()
@@ -106,7 +106,12 @@ onMounted(async () => {
     )
     const urlState = props.syncUrl ? readMapUrl(new URL(window.location.href)) : {}
     initialView.value = urlState.view ?? loadedProfile.initialView
-    hasLinkedView = Boolean(urlState.view)
+    // A shared view takes precedence, including a URL saved with no selected feature.
+    const profileFeature = urlState.view || urlState.layers || urlState.feature
+      ? undefined
+      : loadedProfile.initialFeature
+    const featureRef = urlState.feature ?? profileFeature
+    keepInitialView = Boolean(urlState.view || profileFeature)
     if (urlState.layers) {
       const { base, overlays, features } = urlState.layers
       if (resolvedLayers.some((layer) => layer.role === 'base' && layer.id === base)) state.setBase(base)
@@ -116,15 +121,15 @@ onMounted(async () => {
         state.setFeatureVisible(layer.id, features.includes(layer.id))
       }
     }
-    if (urlState.feature && localizedFeatureDefinition) {
+    if (featureRef && localizedFeatureDefinition) {
       try {
         linkedFeature.value = await restoreLinkedFeature(
           localizedFeatureDefinition.layers,
-          urlState.feature,
+          featureRef,
           AbortSignal.any([abortController.signal, AbortSignal.timeout(6000)]),
         )
       } catch {
-        // An unavailable or stale object link must not prevent the map from opening.
+        // An unavailable or stale feature reference must not prevent the map from opening.
       }
       if (abortController.signal.aborted) return
       if (linkedFeature.value) state.setFeatureVisible(linkedFeature.value.layerId, true)
@@ -181,13 +186,14 @@ onBeforeUnmount(() => {
       v-if="profile && mapDefinition && mapState && composition && initialView"
       :initial-view="initialView"
       :sync-url="syncUrl"
-      :has-linked-view="hasLinkedView"
+      :keep-initial-view="keepInitialView"
       :linked-feature="linkedFeature"
       :interaction-mode="profile.interactionMode"
       :click-tolerance="profile.clickTolerance"
       :search="profile.widgets?.search"
       :measurement="profile.widgets?.measurement"
       :swipe-choices="profile.widgets?.swipe?.selectableLayers"
+      :compact-breakpoint="profile.compactBreakpoint"
       :desktop-layer-control="profile.desktopLayerControl"
       :projection-switcher="profile.projectionSwitcher"
       :layers="layers"

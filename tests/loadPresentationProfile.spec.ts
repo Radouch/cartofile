@@ -84,6 +84,33 @@ describe('loadPresentationProfile', () => {
     }
   })
 
+  it('accepts a custom compact breakpoint independently of the layer control mode', async () => {
+    for (const desktopLayerControl of ['groups', 'button']) {
+      const profile = { ...validProfile, desktopLayerControl, compactBreakpoint: 720 }
+      fetchMock.mockResolvedValueOnce(response(JSON.stringify(profile)))
+      await expect(loadPresentationProfile('/profile.json')).resolves.toEqual(profile)
+    }
+  })
+
+  it('rejects invalid compact breakpoints at their configuration path', async () => {
+    for (const compactBreakpoint of [0, -20, 600.5, '720']) {
+      fetchMock.mockResolvedValueOnce(response(JSON.stringify({ ...validProfile, compactBreakpoint })))
+      await expect(loadPresentationProfile('/profile.json')).rejects.toMatchObject({
+        configurationPath: '/compactBreakpoint',
+      })
+    }
+  })
+
+  it('accepts a startup feature by stable id and rejects a blank id', async () => {
+    const profile = { ...validProfile, initialFeature: { layerId: 'wrecks', id: '5' } }
+    fetchMock.mockResolvedValueOnce(response(JSON.stringify(profile)))
+    await expect(loadPresentationProfile('/profile.json')).resolves.toEqual(profile)
+    fetchMock.mockResolvedValueOnce(response(JSON.stringify({ ...profile, initialFeature: { ...profile.initialFeature, id: '  ' } })))
+    await expect(loadPresentationProfile('/profile.json')).rejects.toMatchObject({
+      configurationPath: '/initialFeature/id',
+    })
+  })
+
   it('accepts a profile without widgets and permits minimal swipe configuration', async () => {
     const plainProfile = {
       schemaVersion: 3,

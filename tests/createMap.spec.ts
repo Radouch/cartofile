@@ -194,6 +194,12 @@ import { createMap } from '@/runtime/createMap'
 
 const validOptions = { mapDefinition: '/map.json', profile: '/profile.json' }
 
+function mapContent(container: HTMLElement): HTMLElement {
+  const surface = container.firstElementChild?.shadowRoot?.querySelector<HTMLElement>('.cartofile-surface')
+  if (!surface) throw new Error('Missing isolated CartoFile surface')
+  return surface
+}
+
 describe('createMap', () => {
   beforeEach(() => {
     viewportInstances.splice(0)
@@ -259,9 +265,9 @@ describe('createMap', () => {
       }),
     )
     expect(container.hasAttribute('aria-label')).toBe(false)
-    expect(container.textContent).toContain('Basemap')
-    expect(container.textContent).toContain('Overlay layers')
-    expect(container.textContent).toContain('Standard provider')
+    expect(mapContent(container).textContent).toContain('Basemap')
+    expect(mapContent(container).textContent).toContain('Overlay layers')
+    expect(mapContent(container).textContent).toContain('Standard provider')
   })
 
   it('credits CartoFile before the layer providers in the attribution line', async () => {
@@ -269,7 +275,7 @@ describe('createMap', () => {
     const map = createMap(container, validOptions)
 
     await expect(map.ready).resolves.toBeUndefined()
-    const attribution = container.querySelector('.map-presentation__attribution')
+    const attribution = mapContent(container).querySelector('.map-presentation__attribution')
     const credit = attribution?.querySelector('a')
     expect(credit?.textContent).toBe('CartoFile')
     expect(credit?.getAttribute('href')).toBe('https://github.com/Radouch/cartofile')
@@ -284,7 +290,7 @@ describe('createMap', () => {
     const map = createMap(container, validOptions)
 
     await expect(map.ready).resolves.toBeUndefined()
-    const attributions = container.querySelectorAll('.map-presentation__attribution')
+    const attributions = mapContent(container).querySelectorAll('.map-presentation__attribution')
     expect(attributions).toHaveLength(1)
     expect(attributions[0]?.querySelectorAll('a')).toHaveLength(1)
     expect(attributions[0]?.textContent?.trim()).toMatch(/^CartoFile · /)
@@ -311,12 +317,12 @@ describe('createMap', () => {
 
     await expect(map.ready).resolves.toBeUndefined()
 
-    expect(container.querySelector('.map-runtime-root')?.getAttribute('lang')).toBe('cs')
-    expect(container.textContent).toContain('Podkladová mapa')
-    expect(container.textContent).toContain('Překryvné vrstvy')
-    expect(container.querySelector('[role="separator"]')?.getAttribute('aria-valuetext')).toContain('Levý pohled')
-    expect(container.textContent).toContain('Snímky')
-    expect(container.textContent).toContain('Šedé polární oblasti')
+    expect(mapContent(container).querySelector('.map-runtime-root')?.getAttribute('lang')).toBe('cs')
+    expect(mapContent(container).textContent).toContain('Podkladová mapa')
+    expect(mapContent(container).textContent).toContain('Překryvné vrstvy')
+    expect(mapContent(container).querySelector('[role="separator"]')?.getAttribute('aria-valuetext')).toContain('Levý pohled')
+    expect(mapContent(container).textContent).toContain('Snímky')
+    expect(mapContent(container).textContent).toContain('Šedé polární oblasti')
     expect(createViewportController).toHaveBeenCalledWith(
       expect.objectContaining({
         accessibleName: 'Interaktivní mapa',
@@ -352,9 +358,9 @@ describe('createMap', () => {
         }),
       }),
     )
-    expect(container.textContent).not.toContain('Left view')
-    expect(container.textContent).not.toContain('Right view')
-    expect(container.querySelector('[aria-hidden="true"][inert]')).not.toBeNull()
+    expect(mapContent(container).textContent).not.toContain('Left view')
+    expect(mapContent(container).textContent).not.toContain('Right view')
+    expect(mapContent(container).querySelector('[aria-hidden="true"][inert]')).not.toBeNull()
   })
 
   it('updates the single viewport when shared base and overlay state changes', async () => {
@@ -362,15 +368,15 @@ describe('createMap', () => {
     const map = createMap(container, validOptions)
     await map.ready
 
-    container.querySelector<HTMLButtonElement>('[data-map-base-id="alternate"]')?.click()
+    mapContent(container).querySelector<HTMLButtonElement>('[data-map-base-id="alternate"]')?.click()
     await nextTick()
     expect(viewportInstances[0]?.setLayers).toHaveBeenLastCalledWith(
       expect.objectContaining({ base: mapDefinition.layers[1] }),
     )
 
-    const overlayControl = container.querySelector<HTMLDetailsElement>('.map-control--overlays')
+    const overlayControl = mapContent(container).querySelector<HTMLDetailsElement>('.map-control--overlays')
     if (overlayControl) overlayControl.open = true
-    const terrain = container.querySelector<HTMLInputElement>('[data-map-overlay-id="terrain"]')
+    const terrain = mapContent(container).querySelector<HTMLInputElement>('[data-map-overlay-id="terrain"]')
     expect(terrain).not.toBeNull()
     expect(terrain?.disabled).toBe(false)
     if (terrain) {
@@ -391,16 +397,16 @@ describe('createMap', () => {
     const map = createMap(container, validOptions)
     await map.ready
 
-    container.querySelector<HTMLButtonElement>('[data-map-base-id="alternate"]')?.click()
+    mapContent(container).querySelector<HTMLButtonElement>('[data-map-base-id="alternate"]')?.click()
     await nextTick()
     expect(viewportInstances[0]?.setLayers).toHaveBeenLastCalledWith(
       expect.objectContaining({ layers: [mapDefinition.layers[1], mapDefinition.layers[2], mapDefinition.layers[3]] }),
     )
     expect(viewportInstances[1]?.setLayers).not.toHaveBeenCalled()
 
-    const overlayControl = container.querySelector<HTMLDetailsElement>('.map-control--overlays')
+    const overlayControl = mapContent(container).querySelector<HTMLDetailsElement>('.map-control--overlays')
     if (overlayControl) overlayControl.open = true
-    const imagery = container.querySelector<HTMLInputElement>('[data-map-overlay-id="imagery"]')
+    const imagery = mapContent(container).querySelector<HTMLInputElement>('[data-map-overlay-id="imagery"]')
     expect(imagery).not.toBeNull()
     if (imagery) {
       imagery.checked = false
@@ -414,15 +420,15 @@ describe('createMap', () => {
     expect(viewportInstances[1]?.setLayers).not.toHaveBeenCalled()
 
     // Open swipe panel via bottom-left button and change right basemap & overlays directly
-    container.querySelector<HTMLButtonElement>('[data-map-swipe-toggle]')?.click()
+    mapContent(container).querySelector<HTMLButtonElement>('[data-map-swipe-toggle]')?.click()
     await nextTick()
-    container.querySelector<HTMLButtonElement>('[data-map-swipe-base-id="alternate"]')?.click()
+    mapContent(container).querySelector<HTMLButtonElement>('[data-map-swipe-base-id="alternate"]')?.click()
     await nextTick()
     expect(viewportInstances[1]?.setLayers).toHaveBeenLastCalledWith(
       expect.objectContaining({ layers: [mapDefinition.layers[1], mapDefinition.layers[2]] }),
     )
 
-    const swipeTerrain = container.querySelector<HTMLInputElement>('[data-map-swipe-overlay-id="terrain"]')
+    const swipeTerrain = mapContent(container).querySelector<HTMLInputElement>('[data-map-swipe-overlay-id="terrain"]')
     if (swipeTerrain) {
       swipeTerrain.checked = true
       swipeTerrain.dispatchEvent(new Event('change', { bubbles: true }))
@@ -442,36 +448,36 @@ describe('createMap', () => {
     await map.ready
 
     expect(createViewportController).toHaveBeenCalledTimes(1)
-    expect(container.querySelector('.swipe-divider')).toBeNull()
+    expect(mapContent(container).querySelector('.swipe-divider')).toBeNull()
 
-    const swipeButton = container.querySelector<HTMLButtonElement>('[data-map-swipe-toggle]')
+    const swipeButton = mapContent(container).querySelector<HTMLButtonElement>('[data-map-swipe-toggle]')
     expect(swipeButton).not.toBeNull()
     swipeButton?.click()
     await nextTick()
     await nextTick()
 
     expect(createViewportController).toHaveBeenCalledTimes(2)
-    expect(container.querySelector('.swipe-divider')).not.toBeNull()
-    expect(container.querySelector('.map-swipe-panel')).not.toBeNull()
-    const tabs = container.querySelectorAll('.map-swipe-panel [role="tab"]')
+    expect(mapContent(container).querySelector('.swipe-divider')).not.toBeNull()
+    expect(mapContent(container).querySelector('.map-swipe-panel')).not.toBeNull()
+    const tabs = mapContent(container).querySelectorAll('.map-swipe-panel [role="tab"]')
     expect([...tabs].map(tab => tab.textContent?.trim())).toEqual(['Left', 'Right'])
 
     // Collapsing panel hides settings but keeps swipe active
-    container.querySelector<HTMLButtonElement>('[data-map-swipe-hide]')?.click()
+    mapContent(container).querySelector<HTMLButtonElement>('[data-map-swipe-hide]')?.click()
     await nextTick()
-    expect(container.querySelector('.map-swipe-panel')).toBeNull()
-    expect(container.querySelector('.swipe-divider')).not.toBeNull()
+    expect(mapContent(container).querySelector('.map-swipe-panel')).toBeNull()
+    expect(mapContent(container).querySelector('.swipe-divider')).not.toBeNull()
 
     // Clicking swipe button again reopens panel
     swipeButton?.click()
     await nextTick()
-    expect(container.querySelector('.map-swipe-panel')).not.toBeNull()
+    expect(mapContent(container).querySelector('.map-swipe-panel')).not.toBeNull()
 
     // Turning off swipe disposes secondary viewport and removes divider
-    container.querySelector<HTMLButtonElement>('[data-map-swipe-turn-off]')?.click()
+    mapContent(container).querySelector<HTMLButtonElement>('[data-map-swipe-turn-off]')?.click()
     await nextTick()
-    expect(container.querySelector('.map-swipe-panel')).toBeNull()
-    expect(container.querySelector('.swipe-divider')).toBeNull()
+    expect(mapContent(container).querySelector('.map-swipe-panel')).toBeNull()
+    expect(mapContent(container).querySelector('.swipe-divider')).toBeNull()
     expect(disposeControllers).toHaveBeenCalledTimes(1)
   })
 
@@ -491,20 +497,20 @@ describe('createMap', () => {
     const map = createMap(container, validOptions)
     await map.ready
 
-    const swipeButton = container.querySelector<HTMLButtonElement>('[data-map-swipe-toggle]')
+    const swipeButton = mapContent(container).querySelector<HTMLButtonElement>('[data-map-swipe-toggle]')
     expect(swipeButton?.getAttribute('aria-pressed')).toBe('false')
 
     swipeButton?.click()
     await nextTick()
     await nextTick()
     expect(swipeButton?.getAttribute('aria-pressed')).toBe('true')
-    expect(container.querySelector('.swipe-divider')).not.toBeNull()
-    expect(container.querySelector('.map-swipe-panel')).toBeNull()
+    expect(mapContent(container).querySelector('.swipe-divider')).not.toBeNull()
+    expect(mapContent(container).querySelector('.map-swipe-panel')).toBeNull()
 
     swipeButton?.click()
     await nextTick()
     expect(swipeButton?.getAttribute('aria-pressed')).toBe('false')
-    expect(container.querySelector('.swipe-divider')).toBeNull()
+    expect(mapContent(container).querySelector('.swipe-divider')).toBeNull()
   })
 
   it('shares overlay opacity and order changes across swipe panes', async () => {
@@ -513,7 +519,7 @@ describe('createMap', () => {
     const map = createMap(container, validOptions)
     await map.ready
 
-    const imageryOpacity = container.querySelector<HTMLInputElement>(
+    const imageryOpacity = mapContent(container).querySelector<HTMLInputElement>(
       '[data-map-overlay-opacity-id="imagery"]',
     )
     if (imageryOpacity) {
@@ -533,7 +539,7 @@ describe('createMap', () => {
       }),
     )
 
-    container.querySelector<HTMLButtonElement>('[data-map-overlay-move-up="imagery"]')?.click()
+    mapContent(container).querySelector<HTMLButtonElement>('[data-map-overlay-move-up="imagery"]')?.click()
     await nextTick()
     expect(viewportInstances[0]?.setLayers).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -547,16 +553,16 @@ describe('createMap', () => {
     const map = createMap(container, validOptions)
     await map.ready
 
-    const imageryOpacity = container.querySelector<HTMLInputElement>(
+    const imageryOpacity = mapContent(container).querySelector<HTMLInputElement>(
       '[data-map-overlay-opacity-id="imagery"]',
     )
-    const terrainOpacity = container.querySelector<HTMLInputElement>(
+    const terrainOpacity = mapContent(container).querySelector<HTMLInputElement>(
       '[data-map-overlay-opacity-id="terrain"]',
     )
-    const imageryMoveUp = container.querySelector<HTMLButtonElement>(
+    const imageryMoveUp = mapContent(container).querySelector<HTMLButtonElement>(
       '[data-map-overlay-move-up="imagery"]',
     )
-    const terrainMoveUp = container.querySelector<HTMLButtonElement>(
+    const terrainMoveUp = mapContent(container).querySelector<HTMLButtonElement>(
       '[data-map-overlay-move-up="terrain"]',
     )
 
@@ -597,10 +603,10 @@ describe('createMap', () => {
     viewportInstances[0]?.options.callbacks.onWarning({ kind: 'tiles', message: 'Tile unavailable' })
     await nextTick()
 
-    expect(container.querySelector('.map-presentation__warning')?.textContent).toContain(
+    expect(mapContent(container).querySelector('.map-presentation__warning')?.textContent).toContain(
       'Some map tiles could not be loaded.',
     )
-    const dismissButton = container.querySelector<HTMLButtonElement>(
+    const dismissButton = mapContent(container).querySelector<HTMLButtonElement>(
       'button[aria-label="Dismiss map warning"]',
     )
     expect(dismissButton).not.toBeNull()
@@ -608,7 +614,7 @@ describe('createMap', () => {
     dismissButton?.click()
     await nextTick()
 
-    expect(container.querySelector('.map-presentation__warning')).toBeNull()
+    expect(mapContent(container).querySelector('.map-presentation__warning')).toBeNull()
   })
 
   it.each([
@@ -622,7 +628,7 @@ describe('createMap', () => {
     viewportInstances[0]?.options.callbacks.onWarning({ kind, message: 'Detail' })
     await nextTick()
 
-    const warning = container.querySelector('.map-presentation__warning')
+    const warning = mapContent(container).querySelector('.map-presentation__warning')
     expect(warning?.textContent).toContain(text)
     expect(warning?.textContent).not.toContain('map tiles')
   })
@@ -634,8 +640,8 @@ describe('createMap', () => {
     const map = createMap(container, validOptions)
 
     await expect(map.ready).rejects.toBe(error)
-    expect(container.textContent).toContain('Map configuration could not be loaded')
-    expect(container.textContent).toContain('/layers/0/type')
+    expect(mapContent(container).textContent).toContain('Map configuration could not be loaded')
+    expect(mapContent(container).textContent).toContain('/layers/0/type')
   })
 
   it('reports an unknown layer reference with its profile path', async () => {
@@ -647,7 +653,7 @@ describe('createMap', () => {
     const map = createMap(container, validOptions)
 
     await expect(map.ready).rejects.toThrow('/initialMapState/base')
-    expect(container.textContent).toContain('unknown map layer')
+    expect(mapContent(container).textContent).toContain('unknown map layer')
   })
 
   it('disposes the viewport and restores the host accessibility name', async () => {
@@ -668,7 +674,7 @@ describe('createMap', () => {
     const container = document.createElement('div')
     const map = createMap(container, validOptions)
     await map.ready
-    const mercatorButton = container.querySelector<HTMLButtonElement>(
+    const mercatorButton = mapContent(container).querySelector<HTMLButtonElement>(
       'button[aria-label="Show 2D Mercator map"]',
     )
 
@@ -685,16 +691,16 @@ describe('createMap', () => {
     await map.ready
     await nextTick()
 
-    expect(container.querySelector('.map-presentation__polar-note')).not.toBeNull()
-    expect(container.textContent).toContain('Gray polar caps')
+    expect(mapContent(container).querySelector('.map-presentation__polar-note')).not.toBeNull()
+    expect(mapContent(container).textContent).toContain('Gray polar caps')
 
-    const mercatorButton = container.querySelector<HTMLButtonElement>(
+    const mercatorButton = mapContent(container).querySelector<HTMLButtonElement>(
       'button[aria-label="Show 2D Mercator map"]',
     )
     mercatorButton?.click()
     await nextTick()
 
-    expect(container.querySelector('.map-presentation__polar-note')).toBeNull()
+    expect(mapContent(container).querySelector('.map-presentation__polar-note')).toBeNull()
   })
 
   it('dismisses the polar notice for the current map even after switching projections', async () => {
@@ -703,19 +709,19 @@ describe('createMap', () => {
     await map.ready
     await nextTick()
 
-    const close = container.querySelector<HTMLButtonElement>('button[aria-label="Dismiss polar areas notice"]')
+    const close = mapContent(container).querySelector<HTMLButtonElement>('button[aria-label="Dismiss polar areas notice"]')
     expect(close).not.toBeNull()
     close?.click()
     await nextTick()
-    expect(container.querySelector('.map-presentation__polar-note')).toBeNull()
-    expect(container.querySelector('.map-presentation--polar')).toBeNull()
+    expect(mapContent(container).querySelector('.map-presentation__polar-note')).toBeNull()
+    expect(mapContent(container).querySelector('.map-presentation--polar')).toBeNull()
 
-    container.querySelector<HTMLButtonElement>('button[aria-label="Show 2D Mercator map"]')?.click()
+    mapContent(container).querySelector<HTMLButtonElement>('button[aria-label="Show 2D Mercator map"]')?.click()
     await nextTick()
-    container.querySelector<HTMLButtonElement>('button[aria-label="Show 3D globe"]')?.click()
+    mapContent(container).querySelector<HTMLButtonElement>('button[aria-label="Show 3D globe"]')?.click()
     await nextTick()
     expect(setProjectionControllers).toHaveBeenLastCalledWith('globe')
-    expect(container.querySelector('.map-presentation__polar-note')).toBeNull()
+    expect(mapContent(container).querySelector('.map-presentation__polar-note')).toBeNull()
     map.dispose()
   })
 
@@ -725,8 +731,8 @@ describe('createMap', () => {
     const map = createMap(container, validOptions)
 
     await map.ready
-    expect(container.querySelector('[aria-label="Map projection"]')).toBeNull()
-    expect(container.querySelector('.map-presentation__polar-note')).not.toBeNull()
+    expect(mapContent(container).querySelector('[aria-label="Map projection"]')).toBeNull()
+    expect(mapContent(container).querySelector('.map-presentation__polar-note')).not.toBeNull()
   })
 
   it('rejects readiness when disposed during configuration loading', async () => {

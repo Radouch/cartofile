@@ -1,0 +1,4 @@
+/* Host-only compatibility stylesheet. CartoFile's UI styles live inside each map. */
+:where(.cartofile) {
+  min-width: 0;
+}

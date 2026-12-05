@@ -24,7 +24,11 @@
     "swipe": {
       "enabled": true,
       "initiallyActive": false,
-      "allowLayerSelection": true
+      "allowLayerSelection": true,
+      "right": {
+        "base": "nasa-blue-marble",
+        "featureLayers": ["world-lakes", "world-lines", "world-places"]
+      }
     }
   }
 }

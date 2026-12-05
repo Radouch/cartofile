@@ -1,9 +1,8 @@
 import { getWorkerUrl, setWorkerUrl } from 'maplibre-gl'
 import { createApp } from 'vue'
 
-import 'maplibre-gl/dist/maplibre-gl.css'
 import bundledWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import './runtime.css'
+import { createMapSurface } from './shadowStyles'
 
 import ConfiguredMap from './components/ConfiguredMap.vue'
 import type { EditingEvent, MapEditing } from './editing/types'
@@ -84,6 +83,7 @@ export function createMap(container: HTMLElement, options: CreateMapOptions): Ma
     rejectReady = reject
   })
 
+  const { host, mount } = createMapSurface(container, options.stylesheet)
   const originalAccessibleName = container.getAttribute('aria-label')
   const accessibleName = originalAccessibleName?.trim() || undefined
   container.removeAttribute('aria-label')
@@ -118,8 +118,7 @@ export function createMap(container: HTMLElement, options: CreateMapOptions): Ma
     },
   })
 
-  container.replaceChildren()
-  app.mount(container)
+  app.mount(mount)
 
   return {
     ready,
@@ -133,7 +132,7 @@ export function createMap(container: HTMLElement, options: CreateMapOptions): Ma
         rejectReady(new Error('Map was disposed before it became ready'))
       }
       app.unmount()
-      container.replaceChildren()
+      host.remove()
       if (originalAccessibleName !== null) {
         container.setAttribute('aria-label', originalAccessibleName)
       }

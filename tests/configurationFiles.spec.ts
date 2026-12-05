@@ -101,6 +101,19 @@ describe('checked-in v2 configuration', () => {
     }
   })
 
+  it('compares the same world features over different base maps in the standalone demo', async () => {
+    const definition = (await readJson(`${mapsDirectory}/map-definition.json`)) as MapDefinitionV2
+    const featureDefinition = await toResolvedFeatureDefinition(
+      (await readJson(featureDefinitionPath)) as FeatureDefinitionV2,
+    )
+    const profile = (await readJson(`${profilesDirectory}/single-standalone.json`)) as PresentationProfileV3
+    const { swipe } = resolveMapComposition(definition, profile, 'single-standalone.json', 'en', featureDefinition)
+    expect(swipe?.left.base.id).toBe('osm-muted')
+    expect(swipe?.right.base.id).toBe('nasa-blue-marble')
+    expect(swipe?.right.features.map(({ id }) => id)).toEqual(swipe?.left.features.map(({ id }) => id))
+    expect(swipe?.right.features).toHaveLength(3)
+  })
+
   it('rejects outdated profile and feature schema versions', () => {
     const validateFeature = new Ajv({ allErrors: true, strict: true }).compile(featureDefinitionSchema)
     const validateProfile = new Ajv({ allErrors: true, strict: true }).compile(presentationProfileSchema)

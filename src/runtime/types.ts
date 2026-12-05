@@ -136,11 +136,15 @@ export interface PresentationProfileV3 {
   interactionMode: 'direct' | 'cooperative'
   /** Pixels around a click or tap that count as hitting a feature. Defaults to 8. */
   clickTolerance?: number
+  /** At or below this map width in CSS pixels, use compact layer controls and feature details. Defaults to 600. */
+  compactBreakpoint?: number
   desktopLayerControl?: 'groups' | 'button'
   projectionSwitcher: boolean
   initialView: InitialView
   initialMapState: InitialMapStateV2
   initialFeatureState?: InitialFeatureStateV1
+  /** An optional styled feature to select at startup without changing the configured view. */
+  initialFeature?: { layerId: string; id: string }
   widgets?: WidgetsConfigV3
   editing?: { readonly enabled: boolean; readonly featureLayers: readonly string[] }
 }
@@ -154,6 +158,8 @@ export interface CreateMapOptions {
   profile: string | URL
   featureDefinition?: string | URL
   editingIntegration?: EditingIntegration
+  /** Optional trusted, host-provided CSS loaded only inside this map. */
+  stylesheet?: string | URL
   /** Opt in one map per page to keeping its shareable view in the address bar. */
   syncUrl?: boolean
 }
