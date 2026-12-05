@@ -136,6 +136,8 @@ export interface PresentationProfileV3 {
   interactionMode: 'direct' | 'cooperative'
   /** Pixels around a click or tap that count as hitting a feature. Defaults to 8. */
   clickTolerance?: number
+  /** At or below this map width in CSS pixels, use compact layer controls and feature details. Defaults to 600. */
+  compactBreakpoint?: number
   desktopLayerControl?: 'groups' | 'button'
   projectionSwitcher: boolean
   initialView: InitialView

@@ -133,6 +133,7 @@ export const presentationProfileSchema = {
       minimum: 0,
       maximum: 40,
     },
+    compactBreakpoint: { type: 'integer', minimum: 1 },
     desktopLayerControl: { enum: ['groups', 'button'] },
     projectionSwitcher: {
       type: 'boolean',

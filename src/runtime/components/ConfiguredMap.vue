@@ -188,6 +188,7 @@ onBeforeUnmount(() => {
       :search="profile.widgets?.search"
       :measurement="profile.widgets?.measurement"
       :swipe-choices="profile.widgets?.swipe?.selectableLayers"
+      :compact-breakpoint="profile.compactBreakpoint"
       :desktop-layer-control="profile.desktopLayerControl"
       :projection-switcher="profile.projectionSwitcher"
       :layers="layers"

@@ -361,6 +361,7 @@ A profile can use the following settings together (the IDs below come from the e
 
 ```json
 {
+  "compactBreakpoint": 720,
   "desktopLayerControl": "button",
   "widgets": {
     "measurement": { "tools": ["distance", "area"] },
@@ -380,4 +381,10 @@ Measurement tools are listed in display order. The first is selected on opening.
 
 The swipe panel applies the same choices to both tabs. For each category, omit the property to offer every layer, provide IDs to offer a subset, or use an empty array to hide the category. This controls the choices in the swipe panel. Initial visibility is independent: fixed layers can remain visible during comparison. The left side starts from `initialMapState` and `initialFeatureState`; the right uses `widgets.swipe.right`. Without explicit right-side settings, it uses the initial base and no overlays or feature layers.
 
-Wide maps show separate layer groups by default (`desktopLayerControl: "groups"`). Choose `"button"` to open the groups from a single Layers button. Maps 600 CSS pixels wide or narrower always use the button.
+`compactBreakpoint` is an optional positive integer in CSS pixels (default: `600`). When the map itself
+is this wide or narrower, it uses a single Layers button and a compact feature card at the bottom of the map,
+with details available on demand. The width of the browser window does not determine the layout of an embedded map.
+
+Above this width, layer groups are shown separately by default (`desktopLayerControl: "groups"`).
+Set `desktopLayerControl: "button"` to keep a single Layers button at every width. This does not force the
+compact feature card above the breakpoint. The setting does not change the editor or Swipe layout.

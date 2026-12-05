@@ -46,6 +46,7 @@ const props = defineProps<{
   search?: WidgetsConfigV3['search']
   measurement?: WidgetsConfigV3['measurement']
   swipeChoices?: import('../types').SwipeLayerChoices
+  compactBreakpoint?: number
   desktopLayerControl?: import('../types').PresentationProfileV3['desktopLayerControl']
   projectionSwitcher: boolean
   layers: readonly ResolvedMapLayerV2[]
@@ -80,7 +81,14 @@ const measuring = ref(false)
 const measurementPanel = ref<InstanceType<typeof MeasurementPanel>>()
 const editingOpen = ref(false)
 const editingPanel = ref<InstanceType<typeof FeatureEditingPanel>>()
-const narrow = ref(false)
+const mapWidth = ref(0)
+const defaultCompactBreakpoint = 600
+// Keep the editor at the threshold used by its CSS. The profile only changes layers and details.
+const narrow = computed(() => mapWidth.value > 0 && mapWidth.value <= defaultCompactBreakpoint)
+const compactPresentation = computed(() =>
+  mapWidth.value > 0 && mapWidth.value <= (props.compactBreakpoint ?? defaultCompactBreakpoint),
+)
+const useLayerSheet = computed(() => compactPresentation.value || props.desktopLayerControl === 'button')
 const cameraVersion = ref(0)
 const swipePanelOpen = ref(false)
 
@@ -502,14 +510,18 @@ watch(
 )
 
 onMounted(() => {
+  function measureMap(): void {
+    mapWidth.value = primaryContainer.value?.clientWidth ?? 0
+  }
+
   resizeObserver = new ResizeObserver(() => {
+    measureMap()
     initializeIfVisible()
     controller?.resize()
-    // Matches the container query that turns panels into bottom sheets.
-    narrow.value = (primaryContainer.value?.clientWidth ?? 0) <= 600
   })
 
   if (primaryContainer.value) resizeObserver.observe(primaryContainer.value)
+  measureMap()
   initializeIfVisible()
 })
 
@@ -525,7 +537,7 @@ onBeforeUnmount(() => {
   <div
     class="map-presentation"
     :class="{
-      'map-presentation--layer-sheet': narrow || desktopLayerControl === 'button',
+      'map-presentation--layer-sheet': useLayerSheet,
       'map-presentation--editor-control': editingRequested || !!editor,
       'map-presentation--single': !swipeActive,
       'map-presentation--swipe': swipeActive,
@@ -670,6 +682,7 @@ onBeforeUnmount(() => {
     <FeaturePopup
       v-if="!editingOpen && selectedPopup && selectedFeaturePosition"
       :popup="selectedPopup"
+      :compact="compactPresentation"
       :position="selectedFeaturePosition"
       :choice-count="featureChoices?.length"
       @close="closeFeaturePopup"

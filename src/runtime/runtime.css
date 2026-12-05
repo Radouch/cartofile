@@ -2340,3 +2340,80 @@
     bottom: 1.8rem;
   }
 }
+
+/* A compact card belongs to its map, not to the embedding page or phone viewport. */
+.map-feature-popup--compact {
+  inset: auto 0.5rem 1.85rem;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  max-height: min(60%, 22rem);
+  overflow: hidden;
+}
+
+.map-presentation--polar .map-feature-popup--compact {
+  bottom: 4.15rem;
+}
+
+.map-feature-popup--compact .map-feature-popup__header {
+  flex: 0 0 auto;
+  gap: 0.3rem;
+  padding: 0.2rem 0.35rem 0.2rem 0.55rem;
+  border-bottom: 0;
+}
+
+.map-feature-popup--expanded .map-feature-popup__header {
+  border-bottom: 1px solid var(--map-control-rule);
+}
+
+.map-feature-popup--compact .map-feature-popup__title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.map-feature-popup--expanded .map-feature-popup__title {
+  -webkit-line-clamp: 3;
+}
+
+.map-feature-popup--compact .map-feature-popup__details {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.map-feature-popup--compact .map-feature-popup__close {
+  margin-left: 0;
+}
+
+.map-feature-popup--compact .map-feature-popup__back {
+  flex: 0 0 2.75rem;
+  justify-content: center;
+}
+
+.map-feature-popup__back .map-feature-popup__back-label {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.map-feature-popup__toggle {
+  flex: 0 0 auto;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.55rem;
+  border: 0;
+  border-radius: 0.2rem;
+  background: transparent;
+  color: #173f74;
+  font: 700 0.8rem/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.map-feature-popup__toggle:hover {
+  background: #f0eee8;
+}
+
+.map-feature-popup__toggle:focus-visible {
+  outline: 3px solid #0a66c2;
+  outline-offset: -2px;
+}

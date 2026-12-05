@@ -40,6 +40,8 @@
     "feature.legend": "Feature layer legend",
     "feature.empty": "No feature layers configured.",
     "feature.close": "Close feature details",
+    "feature.expandDetails": "Details",
+    "feature.collapseDetails": "Collapse",
     "feature.zoomTo": "Zoom to feature",
     "feature.noDetails": "No additional details are available.",
     "feature.selected": "Selected feature: {title}",
