@@ -757,6 +757,15 @@
   pointer-events: none;
 }
 
+.map-presentation__polar-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.map-presentation__polar-close {
+  pointer-events: auto;
+}
+
 .map-presentation__bottom-info {
   position: absolute;
   right: 0;

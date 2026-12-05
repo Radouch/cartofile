@@ -67,6 +67,10 @@ const currentProjection = ref<MapProjection>(props.initialView.projection)
 const status = ref<'loading' | 'ready' | 'fatal'>('loading')
 const warning = ref<MapWarning>()
 const fatalMessage = ref('')
+const polarNoteDismissed = ref(false)
+const showPolarNote = computed(() =>
+  status.value === 'ready' && currentProjection.value === 'globe' && !polarNoteDismissed.value,
+)
 const selectedFeature = ref<FeatureSelectionV1>()
 const selectedFeaturePosition = ref<FeatureScreenPositionV1>()
 const selectedPane = ref<'left' | 'right'>('left')
@@ -312,8 +316,7 @@ function turnOffSwipe(): void {
 }
 
 function syncPolarNoDataDescription(): void {
-  const described =
-    status.value === 'ready' && currentProjection.value === 'globe' ? polarNoDataNoteId : undefined
+  const described = showPolarNote.value ? polarNoDataNoteId : undefined
 
   for (const container of [primaryContainer.value, secondaryContainer.value]) {
     const canvas = container?.querySelector<HTMLElement>('.maplibregl-canvas')
@@ -324,6 +327,11 @@ function syncPolarNoDataDescription(): void {
       canvas.removeAttribute('aria-describedby')
     }
   }
+}
+
+function dismissPolarNote(): void {
+  polarNoteDismissed.value = true
+  primaryContainer.value?.querySelector<HTMLElement>('.maplibregl-canvas')?.focus()
 }
 
 function dismissWarning(): void {
@@ -488,7 +496,7 @@ watch(
 )
 
 watch(
-  [status, currentProjection],
+  showPolarNote,
   () => syncPolarNoDataDescription(),
   { flush: 'post' },
 )
@@ -521,7 +529,7 @@ onBeforeUnmount(() => {
       'map-presentation--editor-control': editingRequested || !!editor,
       'map-presentation--single': !swipeActive,
       'map-presentation--swipe': swipeActive,
-      'map-presentation--polar': status === 'ready' && currentProjection === 'globe',
+      'map-presentation--polar': showPolarNote,
       'map-presentation--editing': editingOpen,
       'map-presentation--editing-draft': editingOpen && !!editor?.draft.value,
     }"
@@ -673,7 +681,7 @@ onBeforeUnmount(() => {
     </p>
 
     <div class="map-presentation__bottom-info">
-      <PolarNoDataNote v-if="status === 'ready' && currentProjection === 'globe'" :id="polarNoDataNoteId" />
+      <PolarNoDataNote v-if="showPolarNote" :id="polarNoDataNoteId" @dismiss="dismissPolarNote" />
       <MapAttribution :attributions="attributions" :label="localization.translate('map.attribution')" />
     </div>
   </div>

@@ -14,6 +14,7 @@
     "map.featureSymbolWarning": "Některé mapové symboly se nepodařilo načíst; místo nich se zobrazují jednoduché značky.",
     "map.warning": "Část mapy se nepodařilo načíst.",
     "map.dismissWarning": "Skrýt upozornění mapy",
+    "map.dismissPolarNote": "Skrýt upozornění na polární oblasti",
     "map.polarNoData": "Šedé polární oblasti: podkladová mapa ani rastrové překryvy nejsou za 85,05° severní a jižní šířky dostupné; tematické prvky se mohou zobrazovat i nadále.",
     "basemap.summary": "Podkladová mapa",
     "basemap.choices": "Volba podkladové mapy",
