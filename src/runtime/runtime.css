@@ -824,9 +824,11 @@
 
 .map-feature-popup__header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: flex-start;
+  margin: 0;
   gap: 0.5rem;
-  padding: 0.65rem 0.7rem;
+  padding: 0.2rem 0.7rem;
   border-bottom: 1px solid rgb(23 35 31 / 16%);
 }
 
@@ -858,7 +860,35 @@
   display: grid;
   gap: 0.55rem;
   padding: 0.7rem;
-  font: 0.8rem/1.4 system-ui, sans-serif;
+  font: 0.9rem/1.48 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+/* Popup templates are independent of the enclosing page's heading and list styles. */
+.map-feature-popup__body :where(h1, h2, h3, h4, h5, h6, p, ul, ol, dl, figure) {
+  margin: 0;
+}
+
+.map-feature-popup__body :where(h1, h2, h3, .feature-title) {
+  font: 650 1.15rem/1.25 system-ui, sans-serif;
+}
+
+.map-feature-popup__body :where(h4, h5, h6) {
+  font: 650 0.9rem/1.35 system-ui, sans-serif;
+}
+
+.map-feature-popup__body :where(.feature-links-group) {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.map-feature-popup__body :where(ul, ol) {
+  padding-inline-start: 1.2em;
+}
+
+.map-feature-popup__body :where(a) {
+  color: #173f74;
+  text-underline-offset: 0.15em;
 }
 
 .map-feature-popup__text,
@@ -909,13 +939,26 @@
 .map-feature-popup__footer {
   display: flex;
   justify-content: flex-end;
-  padding: 0 0.7rem 0.7rem;
+  margin: 0;
+  padding: 0 0.7rem 0.45rem;
 }
 
 .map-feature-popup__zoom {
-  padding: 0.4rem 0.65rem;
-  background: var(--map-ink);
-  color: var(--map-paper);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.45rem;
+  border-color: transparent;
+  color: #173f74;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.map-feature-popup__zoom svg {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
 }
 
 .map-feature-popup__close:hover,

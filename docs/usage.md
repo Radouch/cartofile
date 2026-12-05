@@ -106,6 +106,8 @@ with double braces and are always shown as plain text:
 </template>
 ```
 
+The runtime supplies popup typography and spacing; add page-specific styles in the map page’s stylesheet when needed. Wrap a related-links heading and its list in a `feature-links-group` container for compact spacing.
+
 The template language allows headings, paragraphs, bold and italic text, images, links, conditions and lists. It
 does not allow scripts, event handlers or HTML taken from the data. See the
 [configuration reference](configuration.md#feature-definition-v2) for everything it supports.
