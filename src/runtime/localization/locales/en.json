@@ -158,6 +158,8 @@
     "search.title": "Search",
     "search.scope": "Search in",
     "search.layers": "Map layers",
+    "search.layerFilter": "Layer",
+    "search.allLayers": "All layers",
     "search.places": "Geographic places",
     "search.query": "Search term",
     "search.placeholder": "Search the map…",

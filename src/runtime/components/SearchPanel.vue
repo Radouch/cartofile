@@ -15,6 +15,11 @@ const root = ref<HTMLFormElement>()
 const input = ref<HTMLInputElement>()
 const open = ref(false)
 const scope = ref<'layers' | 'places'>('layers')
+const layerId = ref('')
+const showLayerFilter = computed(() => scope.value === 'layers' && props.layers.length > 1)
+const activeLayerId = computed(() =>
+  props.layers.length > 1 && props.layers.some(layer => layer.id === layerId.value) ? layerId.value : '',
+)
 const query = ref('')
 const cache = new Map<string, EditableCollection>()
 const rows = shallowRef<ReturnType<typeof searchLayer>>([])
@@ -30,6 +35,12 @@ function reset() {
   state.value = 'idle'
 }
 watch([query, scope], reset, { flush: 'sync' })
+watch(activeLayerId, () => {
+  // Before submit, just remember the choice. After submit, refine that same local search.
+  if (!open.value || scope.value !== 'layers' || state.value === 'idle') return
+  reset()
+  void submit()
+}, { flush: 'sync' })
 function close(returnFocus = false) {
   if (!open.value) return
   if (returnFocus) input.value?.focus()
@@ -70,7 +81,10 @@ async function submit() {
       if (task.signal.aborted) return
       places.value = results
     } else {
-      const urls = [...new Set(props.layers.filter(l => !props.edited?.has(l.source.id)).map(l => l.source.data))]
+      const layers = activeLayerId.value
+        ? props.layers.filter(layer => layer.id === activeLayerId.value)
+        : props.layers
+      const urls = [...new Set(layers.filter(l => !props.edited?.has(l.source.id)).map(l => l.source.data))]
       const loaded = await Promise.allSettled(urls.map(async url => {
         if (cache.has(url)) return
         const response = await fetch(url, { signal: task.signal })
@@ -79,7 +93,7 @@ async function submit() {
         if (!task.signal.aborted) cache.set(url, data)
       }))
       if (task.signal.aborted) return
-      rows.value = props.layers.flatMap(layer => {
+      rows.value = layers.flatMap(layer => {
         const data = props.edited?.get(layer.source.id) ?? cache.get(layer.source.data)
         return data ? searchLayer(layer, data, term, locale.value.requestedLocale) : []
       }).sort((a, b) => a.rank - b.rank)
@@ -122,12 +136,19 @@ async function submit() {
       </button>
     </div>
 
-    <section v-show="open && (endpoint || state !== 'idle')" :id="id" class="map-search__details" :aria-label="t('search.title')">
+    <section v-show="open && (endpoint || showLayerFilter || state !== 'idle')" :id="id" class="map-search__details" :aria-label="t('search.title')">
       <fieldset v-if="endpoint" class="map-search__scopes">
         <legend class="visually-hidden">{{ t('search.scope') }}</legend>
         <label><input v-model="scope" class="visually-hidden" type="radio" :name="id + '-scope'" value="layers" /><span>{{ t('search.layers') }}</span></label>
         <label><input v-model="scope" class="visually-hidden" type="radio" :name="id + '-scope'" value="places" /><span>{{ t('search.places') }}</span></label>
       </fieldset>
+      <label v-if="showLayerFilter" class="map-search__layer-filter">
+        <span>{{ t('search.layerFilter') }}</span>
+        <select v-model="layerId">
+          <option value="">{{ t('search.allLayers') }}</option>
+          <option v-for="layer in layers" :key="layer.id" :value="layer.id">{{ layer.title }}</option>
+        </select>
+      </label>
       <small v-if="scope === 'places'" class="map-search__credit">Photon · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></small>
       <p class="map-search__status" role="status" aria-live="polite">
         <template v-if="state === 'busy'">{{ t('search.loading') }}</template>
@@ -237,6 +258,27 @@ async function submit() {
   background: var(--map-paper);
 }
 
+.map-search__layer-filter {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: .55rem;
+  padding: .5rem .7rem;
+  color: var(--map-control-muted);
+}
+
+.map-search__layer-filter select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: .35rem .45rem;
+  border: 1px solid var(--map-control-border);
+  border-radius: .35rem;
+  background: var(--map-paper);
+  color: var(--map-ink);
+  font: inherit;
+}
+
 .map-search__credit,
 .map-search__status {
   display: block;
@@ -263,6 +305,7 @@ async function submit() {
 
 .map-search input:focus-visible,
 .map-search button:focus-visible,
+.map-search select:focus-visible,
 .map-search__scopes input:focus-visible + span {
   outline: 2px solid #0a66c2;
   outline-offset: -2px;

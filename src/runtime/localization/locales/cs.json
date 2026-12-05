@@ -158,6 +158,8 @@
     "search.title": "Vyhledávání",
     "search.scope": "Hledat v",
     "search.layers": "Ve vrstvách",
+    "search.layerFilter": "Vrstva",
+    "search.allLayers": "Všechny vrstvy",
     "search.places": "Zeměpisná místa",
     "search.query": "Hledaný výraz",
     "search.placeholder": "Hledat na mapě…",
