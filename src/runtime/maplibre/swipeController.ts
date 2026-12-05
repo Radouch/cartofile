@@ -72,6 +72,7 @@ export interface SwipeController {
   selectFeature(selection: FeatureSelectionV1): void
   zoomToFeature(pane: 'left' | 'right', selection: FeatureSelectionV1, select?: boolean, pointZoom?: number): void
   setHighlight(pane: 'left' | 'right', geometry?: unknown): void
+  setSelectionHighlight(pane: 'left' | 'right', selection?: FeatureSelectionV1): void
   refreshEditableData(): void
   setEditVisuals(visuals?: EditVisuals): void
   setPlacing(placing: boolean): void
@@ -336,6 +337,10 @@ export function createSwipeController({
       if (disposed) return
       ;(pane === 'left' ? primary : secondary)?.setHighlight(geometry)
     },
+    setSelectionHighlight(pane, selection) {
+      if (disposed) return
+      ;(pane === 'left' ? primary : secondary)?.setSelectionHighlight(selection)
+    },
     refreshEditableData() {
       if (disposed) return
       primary?.refreshEditableData()
@@ -410,6 +415,7 @@ function createEmptyController(): SwipeController {
     selectFeature() {},
     zoomToFeature() {},
     setHighlight() {},
+    setSelectionHighlight() {},
     refreshEditableData() {},
     setEditVisuals() {},
     setPlacing() {},

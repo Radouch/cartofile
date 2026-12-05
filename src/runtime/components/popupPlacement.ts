@@ -3,20 +3,27 @@ import type { CSSProperties } from 'vue'
 import type { FeatureScreenPositionV1 } from '../types'
 
 /** Places a popup above the clicked place, or below it when there is more room there, inside the map. */
-export function placeNear(element: HTMLElement | undefined, position: FeatureScreenPositionV1): CSSProperties | undefined {
+export function placeNear(
+  element: HTMLElement | undefined,
+  position: FeatureScreenPositionV1,
+  selectionClearance = false,
+): CSSProperties | undefined {
   const parent = element?.offsetParent
   if (!element || !(parent instanceof HTMLElement)) return undefined
 
-  const gap = 12
+  const gap = selectionClearance ? 28 : 12
   const parentWidth = parent.clientWidth
   const parentHeight = parent.clientHeight
   const aboveSpace = position.y - gap
   const belowSpace = parentHeight - position.y - gap
-  const placeAbove = aboveSpace >= element.offsetHeight || aboveSpace >= belowSpace
+  // For a feature card, preserve the gap around its mark even when the photo and text are tall.
+  const availableHeight = Math.max(100, Math.max(aboveSpace, belowSpace) - 8)
+  const height = selectionClearance ? Math.min(element.offsetHeight, availableHeight) : element.offsetHeight
+  const placeAbove = aboveSpace >= height + (selectionClearance ? 8 : 0) || aboveSpace >= belowSpace
   const top = placeAbove
-    ? Math.max(8, position.y - element.offsetHeight - gap)
+    ? Math.max(8, position.y - height - gap)
     : Math.min(
-        Math.max(8, parentHeight - element.offsetHeight - 8),
+        Math.max(8, parentHeight - height - 8),
         position.y + gap,
       )
   const minLeft = 8
@@ -29,5 +36,6 @@ export function placeNear(element: HTMLElement | undefined, position: FeatureScr
   return {
     left: `${left}px`,
     top: `${top}px`,
+    ...(selectionClearance ? { maxHeight: `min(24rem, calc(100% - 1rem), ${availableHeight}px)` } : {}),
   }
 }

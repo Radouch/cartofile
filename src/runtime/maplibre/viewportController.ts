@@ -26,8 +26,12 @@ import {
 import {
   createFeatureRenderPlan,
   getFeatureSourceId,
+  getFeatureImageName,
   type FeatureImageAssetV1,
 } from './featureStyle'
+import {
+  addFeatureSelectionStyle, createSelectionMark, findSelectionGeometry, selectionPointLayerIds, SELECTION_SOURCE_ID,
+} from './featureSelectionStyle'
 import {
   POLAR_NO_DATA_FILL_LAYER_ID,
   setPolarNoDataMaskVisibility,
@@ -130,6 +134,7 @@ export interface ViewportController {
   setEditVisuals(visuals?: EditVisuals): void
   /** Makes one feature glow on the map, for example while it is focused in a list of choices. */
   setHighlight(geometry?: unknown): void
+  setSelectionHighlight(selection?: FeatureSelectionV1): void
   /** Shows a crosshair cursor while a click on the map places a point, and turns off double-click zoom. */
   setPlacing(placing: boolean): void
   /** Keeps part of the map clear, for example under a bottom sheet. Centering and fitting respect it. */
@@ -213,6 +218,9 @@ export function createViewportController({
   /** Where the list of choices was opened, so it can follow the map while it moves. */
   let choicesAnchor: readonly [longitude: number, latitude: number] | undefined
   let highlight: Geometry | undefined
+  let selectionHighlight: FeatureSelectionV1 | undefined
+  let fullSelectionGeometry: Geometry | undefined
+  let lastSelectionMark: { source: GeoJSONSource; selection?: FeatureSelectionV1; geometry?: Geometry; metrics: string } | undefined
   const editMarkers = createEditMarkers()
   // Parts of the map covered by the editor's panels. Unlike MapLibre padding, they never move the map.
   let editInsets = { top: 0, right: 0, bottom: 0, left: 0 }
@@ -339,9 +347,10 @@ export function createViewportController({
   if (featureInteractive && interactive) viewport.on('click', handleFeatureClick)
   if (featureInteractive && !interactive) canvas.addEventListener('click', handleNativeFeatureClick)
   const styleDataHandler = () => {
-    void loadFeatureImages(viewport, currentFeatureImages, callbacks.onWarning, loadingFeatureImages)
+    void loadFeatureImages(viewport, currentFeatureImages, callbacks.onWarning, loadingFeatureImages).then(syncSelectionHighlight)
     refreshEditableData()
     syncOverlay()
+    syncSelectionHighlight()
     shapeHandles.restore()
   }
   viewport.on('styledata', styleDataHandler)
@@ -412,6 +421,23 @@ export function createViewportController({
       if (disposed) return
       highlight = isGeometry(geometry) ? geometry : undefined
       syncOverlay()
+    },
+    setSelectionHighlight(selection) {
+      if (disposed || selection === selectionHighlight) return
+      selectionHighlight = selection
+      fullSelectionGeometry = undefined
+      syncSelectionHighlight()
+      if (!selection) return
+      const layer = currentComposition.features?.find(({ id }) => id === selection.layerId)
+      const source = layer && viewport.getSource<GeoJSONSource>(getFeatureSourceId(layer.source.id))
+      // Any in-flight lookup for an earlier selection must not restore a mark after it was closed.
+      if (source?.type === 'geojson' && typeof source.getData === 'function') {
+        void source.getData().then((data) => {
+          if (disposed || selectionHighlight !== selection) return
+          fullSelectionGeometry = findSelectionGeometry(data, selection)
+          syncSelectionHighlight()
+        }).catch(() => { /* Keep the rendered geometry if source data is unavailable. */ })
+      }
     },
     setEditVisuals(visuals) {
       if (disposed) return
@@ -504,6 +530,30 @@ export function createViewportController({
       shapeHandles.dispose()
       viewport.remove()
     },
+  }
+
+  function syncSelectionHighlight(): void {
+    if (disposed) return
+    const source = viewport.getSource?.<GeoJSONSource>(SELECTION_SOURCE_ID)
+    if (!source) return
+    const selection = selectionHighlight
+    const layer = selection && currentComposition.features?.find(({ id }) => id === selection.layerId)
+    const geometry = fullSelectionGeometry ?? (isGeometry(selection?.geometry) ? selection.geometry : undefined)
+    const mark = selection && layer && geometry
+      ? createSelectionMark(selection, geometry, layer, (ruleId) => {
+          const image = viewport.getImage(getFeatureImageName(layer.id, ruleId))
+          if (image) return { width: image.data.width / image.pixelRatio, height: image.data.height / image.pixelRatio }
+        })
+      : undefined
+    const metrics = JSON.stringify(mark ? [mark.feature.properties, mark.translate] : [])
+    if (lastSelectionMark?.source === source && lastSelectionMark.selection === selection &&
+        lastSelectionMark.geometry === geometry && lastSelectionMark.metrics === metrics) return
+    lastSelectionMark = { source, selection, geometry, metrics }
+    for (const id of selectionPointLayerIds) {
+      if (viewport.getLayer(id)) viewport.setPaintProperty(id, 'circle-translate', mark?.translate ?? [0, 0])
+    }
+    void source.setData({ type: 'FeatureCollection', features: mark ? [mark.feature] : [] })
+      .catch(() => { /* The map may be disposed or changing its style. */ })
   }
 
   /**
@@ -751,25 +801,32 @@ export function createViewportController({
     }
     if (!sameLayerSet(currentComposition.layers, next.layers)) {
       currentComposition = next
-      setStylePreservingCamera(viewport, buildStyle(next, currentProjection))
+      rebuildStyle(next)
       return
     }
 
     if (!sameLayerOrder(currentComposition.layers, next.layers)) {
       if (currentComposition.features?.length || next.features?.length) {
-        setStylePreservingCamera(viewport, buildStyle(next, currentProjection))
+        rebuildStyle(next)
       } else {
         moveLayersToOrder(viewport, next.layers)
       }
     } else if (featureCompositionChanged) {
-      setStylePreservingCamera(viewport, buildStyle(next, currentProjection))
+      rebuildStyle(next)
     }
     applyOpacityChanges(viewport, currentComposition, next)
     currentComposition = next
   }
 
+  function rebuildStyle(composition: RenderedLayerComposition): void {
+    // A style replacement can recreate the overlay source or reset its paint.
+    lastSelectionMark = undefined
+    setStylePreservingCamera(viewport, buildStyle(composition, currentProjection))
+  }
+
   function buildStyle(composition: RenderedLayerComposition, projection: MapProjection): StyleSpecification {
     const style = createConfiguredStyle(composition, projection)
+    if (composition.features?.length) addFeatureSelectionStyle(style)
     if (!getEditableData) return style
     for (const { source } of composition.features ?? []) {
       const data = getEditableData(source.id)
@@ -812,6 +869,7 @@ function createEmptyController(): ViewportController {
     refreshEditableData() {},
     setEditVisuals() {},
     setHighlight() {},
+    setSelectionHighlight() {},
     setPlacing() {},
     setPadding() {},
     showPoint() {},

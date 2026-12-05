@@ -378,8 +378,8 @@ async function showSearchFeature(selection: FeatureSelectionV1) {
 
 function chooseFeature(selection: FeatureSelectionV1): void {
   selectedFeature.value = selection
-  // The popup keeps the chosen feature glowing, so it is clear which one it is about. The editor draws its own.
-  controller?.setHighlight(selectedPane.value, editingOpen.value ? undefined : selection.geometry)
+  // The selection has its own persistent mark, separate from the chooser/editor hint.
+  controller?.setHighlight(selectedPane.value, undefined)
 }
 
 function backToChoices(): void {
@@ -390,6 +390,11 @@ function zoomToSelectedFeature(): void {
   if (!selectedFeature.value) return
   controller?.zoomToFeature(selectedPane.value, selectedFeature.value)
 }
+
+watch([selectedFeature, selectedPane, editingOpen], ([selection, pane, editing]) => {
+  controller?.setSelectionHighlight('left', !editing && pane === 'left' ? selection : undefined)
+  controller?.setSelectionHighlight('right', !editing && pane === 'right' ? selection : undefined)
+}, { flush: 'post' })
 
 watch(editingOpen, () => {
   // The editor offers only the features it can edit, so a list from before is out of date.

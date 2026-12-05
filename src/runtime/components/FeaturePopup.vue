@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 
 import { useLocalization } from '../localization/locale'
@@ -25,6 +25,7 @@ const emit = defineEmits<{
 const popupElement = ref<HTMLElement>()
 const localization = useLocalization()
 const popupStyle = ref<CSSProperties>({})
+let popupObserver: ResizeObserver | undefined
 
 const expanded = ref(false)
 const detailId = `map-feature-detail-${useId()}`
@@ -43,7 +44,7 @@ function updatePlacement(): void {
     popupStyle.value = {}
     return
   }
-  const style = placeNear(popupElement.value, props.position)
+  const style = placeNear(popupElement.value, props.position, true)
   if (style) popupStyle.value = style
 }
 
@@ -54,7 +55,15 @@ function focusPopup(): void {
   })
 }
 
-onMounted(focusPopup)
+onMounted(() => {
+  focusPopup()
+  if (typeof ResizeObserver === 'undefined' || !popupElement.value) return
+  popupObserver = new ResizeObserver(() => {
+    if (!props.compact) updatePlacement()
+  })
+  popupObserver.observe(popupElement.value)
+})
+onBeforeUnmount(() => popupObserver?.disconnect())
 watch(() => props.popup, () => {
   expanded.value = false
   focusPopup()

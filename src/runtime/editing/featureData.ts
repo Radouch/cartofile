@@ -125,7 +125,7 @@ export function layerChoices(layer: ResolvedFeatureLayerV2, kind: FeatureGeometr
 }
 
 /** The style rule that draws a feature of this kind with these properties in the layer. */
-export function matchingRule(layer: ResolvedFeatureLayerV2, properties: JsonObject | null, kind: FeatureGeometryClassV1 = 'Point') {
+export function matchingRule(layer: ResolvedFeatureLayerV2, properties: Readonly<Record<string, unknown>> | null, kind: FeatureGeometryClassV1 = 'Point') {
   return layer.styles.find(({ geometry, match }) => geometry === kind &&
     (!match || match.values.some((value) => value === properties?.[match.property])))
 }
