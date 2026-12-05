@@ -24,8 +24,13 @@ files can host it. You do not need a database, PHP, Node.js or root access on th
    example world map.
 5. Make the map your own by editing the files in `config/`. The [usage guide](usage.md) explains how.
 
-To upgrade, download the new release and replace everything except your own `config/` folder and any pages you
-wrote. Read the release notes first: they say when a configuration format changes.
+To upgrade, back up your installation and update the application assets and schemas from the new archive. Keep
+your own configuration, data, HTML, styles and media, and compare them with the updated examples before
+overwriting any files. Read the release notes first for configuration-format changes.
+
+Version 0.3.0 still uses presentation profile schema v3. Existing 0.2.0 profiles do not need migration.
+To share the current map view from a custom standalone page, add the optional `data-map-sync-url` attribute
+to its map element. See [sharing a view](usage.md#share-the-current-view-from-the-address-bar).
 
 ### Things to check on the server
 
@@ -50,7 +55,7 @@ Then open <http://localhost:8000/>.
 
 ## Build from source
 
-You need [Node.js](https://nodejs.org/) 22 or newer and Git.
+Use [Node.js](https://nodejs.org/) 24 LTS (24.15.0 or later in the 24.x line), as in CI, and Git.
 
 ```bash
 git clone https://github.com/Radouch/cartofile.git

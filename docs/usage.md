@@ -32,7 +32,23 @@ you type.
 
 ## Share the current view from the address bar
 
-Enable `data-map-sync-url` on a standalone map, or pass `syncUrl: true` to `createMap`. Enable it on at most one map per page; embedded maps otherwise leave the host URL alone. Copy the address from the browser to share the center, zoom, projection, base map, visible layers and any open feature with a stable, unique GeoJSON `id`. Closing the popup removes that feature from the URL. The URL changes in place, without adding browser history entries. Other query parameters are preserved. Layer opacity, custom stacking and the right Swipe pane are not recorded.
+Enable `data-map-sync-url` on a standalone map, or pass `syncUrl: true` to `createMap`. Enable it on at most
+one map per page; other maps leave the host URL alone. Copy the address from the browser to share the center,
+zoom, projection, base map and visible layers. To share an open feature, give it a stable, unique top-level
+GeoJSON `id`. Closing the popup removes that feature from the URL.
+
+The URL changes in place, without adding browser history entries; other query parameters are preserved. Layer
+opacity, custom stacking and the right Swipe pane are not recorded.
+
+## Search and measurements
+
+Enable `widgets.search` in the presentation profile to search thematic layers. If there are multiple layers,
+the panel offers an **All layers** option and a filter for a single layer. The filter only changes search
+results, not the map. Set `widgets.search.pointZoom` to choose a zoom level for point results without changing
+the separate **Zoom to feature** button. Add a Photon endpoint only if you also want geographic place search.
+
+Enable `widgets.measurement` to let readers inspect coordinates, measure a route or measure an area. See the
+[widget configuration](configuration.md#measurement-tools) for available settings.
 
 ## Make your own map
 
