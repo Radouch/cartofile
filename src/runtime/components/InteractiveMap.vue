@@ -38,7 +38,7 @@ import { mapWarningMessageKeys } from './mapWarning'
 const props = defineProps<{
   initialView: InitialView
   syncUrl?: boolean
-  hasLinkedView?: boolean
+  keepInitialView?: boolean
   linkedFeature?: FeatureSelectionV1
   interactionMode: 'direct' | 'cooperative'
   /** Pixels around a click or tap that count as hitting a feature. */
@@ -224,7 +224,7 @@ function initializeIfVisible(): void {
         void nextTick(() => {
           const linked = props.linkedFeature
           if (linked && !selectedFeature.value) {
-            if (props.hasLinkedView) controller?.selectFeature(linked)
+            if (props.keepInitialView) controller?.selectFeature(linked)
             else controller?.zoomToFeature('left', linked, true, props.search?.pointZoom)
           }
           scheduleAddressUpdate()

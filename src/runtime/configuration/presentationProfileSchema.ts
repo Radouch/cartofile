@@ -134,6 +134,15 @@ export const presentationProfileSchema = {
       maximum: 40,
     },
     compactBreakpoint: { type: 'integer', minimum: 1 },
+    initialFeature: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['layerId', 'id'],
+      properties: {
+        layerId: { type: 'string', pattern: '^[a-z][a-z0-9-]*$', maxLength: 256 },
+        id: { type: 'string', pattern: '\\S', maxLength: 256 },
+      },
+    },
     desktopLayerControl: { enum: ['groups', 'button'] },
     projectionSwitcher: {
       type: 'boolean',

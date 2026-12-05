@@ -143,6 +143,8 @@ export interface PresentationProfileV3 {
   initialView: InitialView
   initialMapState: InitialMapStateV2
   initialFeatureState?: InitialFeatureStateV1
+  /** An optional styled feature to select at startup without changing the configured view. */
+  initialFeature?: { layerId: string; id: string }
   widgets?: WidgetsConfigV3
   editing?: { readonly enabled: boolean; readonly featureLayers: readonly string[] }
 }

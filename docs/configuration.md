@@ -388,3 +388,9 @@ with details available on demand. The width of the browser window does not deter
 Above this width, layer groups are shown separately by default (`desktopLayerControl: "groups"`).
 Set `desktopLayerControl: "button"` to keep a single Layers button at every width. This does not force the
 compact feature card above the breakpoint. The setting does not change the editor or Swipe layout.
+
+Set `"initialFeature": { "layerId": "wrecks", "id": "5" }` to select a feature on startup while keeping
+`initialView`. Use the feature layer ID and the stable top-level GeoJSON feature ID as a string, including
+for numeric IDs. The feature must match a style rule and be unique in the source. If it is unavailable,
+the map opens normally without selecting it. Shared map state in the page URL takes precedence when URL
+sharing is enabled; it is not required for this option.
