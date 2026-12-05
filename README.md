@@ -8,6 +8,10 @@ whole page or sit inside an article, a museum website or another application.
 whole world, made with [Natural Earth](https://www.naturalearthdata.com/) data. There is also an
 [embedding example](https://radouch.github.io/cartofile/embedded.html) with two maps inside an ordinary page.
 
+[![CartoFile Swipe comparison of the Great Lakes: OpenStreetMap on the left, NASA Blue Marble imagery on the right, and the same thematic layers on both sides.](docs/images/cartofile-swipe.jpg)](https://radouch.github.io/cartofile/)
+
+*Swipe comparison over the Great Lakes. The same thematic layers stay visible on both sides.*
+
 ## Why CartoFile
 
 - **No programming to make a map.** A map uses JSON configuration, optional GeoJSON data and popup templates.
