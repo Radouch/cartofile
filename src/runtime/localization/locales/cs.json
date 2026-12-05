@@ -42,6 +42,8 @@
     "feature.close": "Zavřít podrobnosti prvku",
     "feature.expandDetails": "Detail",
     "feature.collapseDetails": "Sbalit",
+    "feature.moveDetails": "Přesunout infookno",
+    "feature.moveDetailsHint": "Táhněte nebo použijte šipky. Dvojklik nebo Home vrátí původní polohu.",
     "feature.zoomTo": "Přiblížit na prvek",
     "feature.noDetails": "Žádné další podrobnosti nejsou k dispozici.",
     "feature.selected": "Vybraný prvek: {title}",

@@ -2417,3 +2417,43 @@
   outline: 3px solid #0a66c2;
   outline-offset: -2px;
 }
+
+.map-feature-popup--moved.map-feature-popup--compact {
+  right: auto;
+  bottom: auto;
+  width: calc(100% - 1rem);
+}
+
+.map-feature-popup__grip {
+  flex: 0 0 2.75rem;
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.2rem;
+  background: transparent;
+  color: var(--map-control-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.map-feature-popup__grip svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.map-feature-popup__grip:hover {
+  background: var(--map-control-hover);
+  color: var(--map-ink);
+}
+
+.map-feature-popup__grip:focus-visible {
+  outline: 3px solid #0a66c2;
+  outline-offset: -2px;
+}
+
+.map-feature-popup--dragging .map-feature-popup__grip {
+  cursor: grabbing;
+}

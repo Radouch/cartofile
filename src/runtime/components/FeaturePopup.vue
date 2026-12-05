@@ -6,7 +6,7 @@ import { useLocalization } from '../localization/locale'
 import type { FeatureScreenPositionV1 } from '../types'
 import type { RenderedFeaturePopupV2 } from '../featurePopup'
 import PopupTemplateNode from './PopupTemplateNode.vue'
-import { placeNear } from './popupPlacement'
+import { clampPopupPosition, placeNear } from './popupPlacement'
 
 const props = defineProps<{
   popup: RenderedFeaturePopupV2
@@ -26,6 +26,15 @@ const popupElement = ref<HTMLElement>()
 const localization = useLocalization()
 const popupStyle = ref<CSSProperties>({})
 let popupObserver: ResizeObserver | undefined
+const manualPosition = ref<FeatureScreenPositionV1>()
+const activePointer = ref<number>()
+let dragStart: { origin: FeatureScreenPositionV1; pointer: FeatureScreenPositionV1 } | undefined
+const moveKeys: Record<string, readonly [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+}
 
 const expanded = ref(false)
 const detailId = `map-feature-detail-${useId()}`
@@ -40,12 +49,75 @@ const detailNodes = computed(() => {
 })
 
 function updatePlacement(): void {
+  if (manualPosition.value) {
+    applyManualPosition(manualPosition.value)
+    return
+  }
   if (props.compact) {
     popupStyle.value = {}
     return
   }
   const style = placeNear(popupElement.value, props.position, true)
   if (style) popupStyle.value = style
+}
+
+function applyManualPosition(position: FeatureScreenPositionV1): void {
+  const bounded = clampPopupPosition(popupElement.value, position)
+  if (!bounded) return
+  manualPosition.value = bounded
+  popupStyle.value = { left: `${bounded.x}px`, top: `${bounded.y}px` }
+}
+
+function currentPosition(): FeatureScreenPositionV1 | undefined {
+  const element = popupElement.value
+  return element && { x: element.offsetLeft, y: element.offsetTop }
+}
+
+function startMove(event: PointerEvent): void {
+  if (event.button !== 0 || !event.isPrimary || activePointer.value !== undefined) return
+  const origin = currentPosition()
+  const handle = event.currentTarget
+  if (!origin || !(handle instanceof HTMLElement)) return
+  event.preventDefault()
+  handle.setPointerCapture(event.pointerId)
+  handle.focus({ preventScroll: true })
+  activePointer.value = event.pointerId
+  dragStart = { origin, pointer: { x: event.clientX, y: event.clientY } }
+}
+
+function movePopup(event: PointerEvent): void {
+  if (activePointer.value !== event.pointerId || !dragStart) return
+  applyManualPosition({
+    x: dragStart.origin.x + event.clientX - dragStart.pointer.x,
+    y: dragStart.origin.y + event.clientY - dragStart.pointer.y,
+  })
+}
+
+function stopMove(event: PointerEvent): void {
+  if (activePointer.value !== event.pointerId) return
+  activePointer.value = undefined
+  dragStart = undefined
+}
+
+function resetPlacement(): void {
+  manualPosition.value = undefined
+  updatePlacement()
+}
+
+function moveWithKeys(event: KeyboardEvent): void {
+  if (event.key === 'Home') {
+    event.preventDefault()
+    event.stopPropagation()
+    resetPlacement()
+    return
+  }
+  const direction = moveKeys[event.key]
+  const current = currentPosition()
+  if (!direction || !current) return
+  event.preventDefault()
+  event.stopPropagation()
+  const step = event.shiftKey ? 40 : 12
+  applyManualPosition({ x: current.x + direction[0] * step, y: current.y + direction[1] * step })
 }
 
 function focusPopup(): void {
@@ -58,14 +130,16 @@ function focusPopup(): void {
 onMounted(() => {
   focusPopup()
   if (typeof ResizeObserver === 'undefined' || !popupElement.value) return
-  popupObserver = new ResizeObserver(() => {
-    if (!props.compact) updatePlacement()
-  })
+  popupObserver = new ResizeObserver(updatePlacement)
   popupObserver.observe(popupElement.value)
+  if (popupElement.value.offsetParent instanceof HTMLElement) {
+    popupObserver.observe(popupElement.value.offsetParent)
+  }
 })
 onBeforeUnmount(() => popupObserver?.disconnect())
 watch(() => props.popup, () => {
   expanded.value = false
+  manualPosition.value = undefined
   focusPopup()
 })
 watch(() => [props.compact, props.position], updatePlacement, { flush: 'post', deep: true })
@@ -75,7 +149,12 @@ watch(() => [props.compact, props.position], updatePlacement, { flush: 'post', d
   <article
     ref="popupElement"
     class="map-feature-popup"
-    :class="{ 'map-feature-popup--compact': compact, 'map-feature-popup--expanded': compact && expanded }"
+    :class="{
+      'map-feature-popup--compact': compact,
+      'map-feature-popup--expanded': compact && expanded,
+      'map-feature-popup--moved': manualPosition,
+      'map-feature-popup--dragging': activePointer !== undefined,
+    }"
     :style="popupStyle"
     role="dialog"
     tabindex="-1"
@@ -84,6 +163,25 @@ watch(() => [props.compact, props.position], updatePlacement, { flush: 'post', d
     @keydown.esc.stop.prevent="emit('close')"
   >
     <header class="map-feature-popup__header">
+      <button
+        type="button"
+        class="map-feature-popup__grip"
+        :aria-label="localization.translate('feature.moveDetails')"
+        :title="localization.translate('feature.moveDetailsHint')"
+        aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"
+        @pointerdown.stop="startMove"
+        @pointermove.stop="movePopup"
+        @pointerup.stop="stopMove"
+        @pointercancel.stop="stopMove"
+        @lostpointercapture="stopMove"
+        @keydown="moveWithKeys"
+        @dblclick.prevent.stop="resetPlacement"
+        @click="($event.detail === 0) && resetPlacement()"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3" />
+        </svg>
+      </button>
       <button
         v-if="choiceCount"
         type="button"

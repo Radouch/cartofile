@@ -62,6 +62,67 @@ describe('FeaturePopup', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it('moves by the captured pointer delta, ignoring other pointers and releases', async () => {
+    const { root } = await mountPopup(false)
+    const panel = root.querySelector<HTMLElement>('.map-feature-popup')!
+    const grip = root.querySelector<HTMLButtonElement>('.map-feature-popup__grip')!
+    const setPointerCapture = vi.fn()
+    Object.defineProperty(grip, 'setPointerCapture', { value: setPointerCapture })
+    Object.defineProperties(root, { clientWidth: { value: 500 }, clientHeight: { value: 350 } })
+    Object.defineProperties(panel, {
+      offsetParent: { value: root }, offsetLeft: { value: 100 }, offsetTop: { value: 80 },
+      offsetWidth: { value: 200 }, offsetHeight: { value: 120 },
+    })
+    const fire = (type: string, pointerId: number, x: number, y: number) => {
+      grip.dispatchEvent(new PointerEvent(type, { pointerId, isPrimary: true, clientX: x, clientY: y, button: 0 }))
+    }
+    fire('pointerdown', 1, 120, 110)
+    fire('pointermove', 2, 200, 200)
+    await nextTick()
+    expect(panel.classList.contains('map-feature-popup--moved')).toBe(false)
+    expect(setPointerCapture).toHaveBeenCalledWith(1)
+    fire('pointermove', 1, 220, 160)
+    await nextTick()
+    expect(panel.style.left).toBe('200px')
+    expect(panel.style.top).toBe('130px')
+    fire('pointerup', 1, 220, 160)
+    fire('pointermove', 1, 350, 260)
+    await nextTick()
+    expect(panel.style.left).toBe('200px')
+    expect(panel.style.top).toBe('130px')
+  })
+
+  it('lets the grip move and clamp the card without following the anchor, and Home resets it', async () => {
+    const { root, position } = await mountPopup(false)
+    const panel = root.querySelector<HTMLElement>('.map-feature-popup')!
+    const grip = root.querySelector<HTMLButtonElement>('.map-feature-popup__grip')!
+    Object.defineProperties(root, { clientWidth: { value: 400 }, clientHeight: { value: 270 } })
+    Object.defineProperties(panel, {
+      offsetParent: { value: root },
+      offsetLeft: { get: () => parseFloat(panel.style.left) || 100 },
+      offsetTop: { get: () => parseFloat(panel.style.top) || 80 },
+      offsetWidth: { value: 200 },
+      offsetHeight: { value: 120 },
+    })
+    grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    await nextTick()
+    expect(panel.style.left).toBe('112px')
+    expect(panel.classList.contains('map-feature-popup--moved')).toBe(true)
+
+    for (let i = 0; i < 10; i += 1) {
+      grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }))
+      await nextTick()
+    }
+    expect(panel.style.left).toBe('192px')
+    position.value = { x: 25, y: 30 }
+    await nextTick()
+    expect(panel.style.left).toBe('192px')
+    grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    await nextTick()
+    expect(panel.classList.contains('map-feature-popup--moved')).toBe(false)
+    expect(panel.style.left).toBe('8px')
+  })
+
   it('keeps focus and expansion during map movement, but resets for a new selection', async () => {
     const { root, popup, position } = await mountPopup(true)
     const toggle = root.querySelector<HTMLButtonElement>('.map-feature-popup__toggle')!

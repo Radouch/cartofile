@@ -39,3 +39,20 @@ export function placeNear(
     ...(selectionClearance ? { maxHeight: `min(24rem, calc(100% - 1rem), ${availableHeight}px)` } : {}),
   }
 }
+
+/** Clamp manual placement to the current map, including after resize or expansion. */
+export function clampPopupPosition(
+  element: HTMLElement | undefined,
+  position: FeatureScreenPositionV1,
+): FeatureScreenPositionV1 | undefined {
+  const parent = element?.offsetParent
+  if (!element || !(parent instanceof HTMLElement)) return
+  const clamp = (value: number, room: number) => {
+    const inset = Math.min(8, Math.max(0, room / 2))
+    return Math.max(inset, Math.min(value, room - inset))
+  }
+  return {
+    x: clamp(position.x, parent.clientWidth - element.offsetWidth),
+    y: clamp(position.y, parent.clientHeight - element.offsetHeight),
+  }
+}
