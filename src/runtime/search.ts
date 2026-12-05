@@ -1,6 +1,7 @@
 import { matchingRule, type Coordinates } from './editing/featureData'
 import { anchorOf, geometryKind, type Bounds } from './editing/geometry'
 import type { EditableCollection } from './editing/types'
+import { linkableFeatureId } from './mapUrl'
 import { renderFeaturePopup } from './featurePopup'
 import type { FeatureSelectionV1, ResolvedFeatureLayerV2 } from './types'
 
@@ -19,7 +20,8 @@ export function searchLayer(layer: ResolvedFeatureLayerV2, data: EditableCollect
     const text = normalizeSearch(Object.values(properties).filter(v => typeof v === 'string' || typeof v === 'number').join(' '))
     const anchor = anchorOf(feature.geometry)
     if (!anchor || !anchor.every(Number.isFinite)) continue
-    const selection = { layerId: layer.id, featureId: String(feature.id ?? JSON.stringify(feature.geometry)), geometry: feature.geometry, properties, anchor }
+    const linkId = linkableFeatureId(feature.id)
+    const selection = { layerId: layer.id, featureId: linkId ?? JSON.stringify(feature.geometry), linkId, geometry: feature.geometry, properties, anchor }
     const title = renderFeaturePopup(layer, selection, locale).title
     const name = normalizeSearch(title)
     if (!terms.every(term => name.includes(term) || text.includes(term))) continue

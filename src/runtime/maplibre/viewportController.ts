@@ -6,6 +6,7 @@ import {
 import type { Feature, Geometry } from 'geojson'
 
 import { EDIT_RENDER_KEY, type Coordinates, type RenderedEditableCollection } from '../editing/featureData'
+import { linkableFeatureId } from '../mapUrl'
 import type { Bounds, ShapeKind } from '../editing/geometry'
 import {
   supportsLayerOpacity,
@@ -123,7 +124,8 @@ export interface ViewportController {
   setProjection(projection: MapProjection): void
   setLayers(layers: RenderedComposition): void
   setComposition(composition: RenderedComposition): void
-  zoomToFeature(selection: FeatureSelectionV1, select?: boolean): void
+  selectFeature(selection: FeatureSelectionV1): void
+  zoomToFeature(selection: FeatureSelectionV1, select?: boolean, pointZoom?: number): void
   refreshEditableData(): void
   setEditVisuals(visuals?: EditVisuals): void
   /** Makes one feature glow on the map, for example while it is focused in a list of choices. */
@@ -396,10 +398,13 @@ export function createViewportController({
       viewport.jumpTo(camera)
       reportFeaturePosition()
     },
-    zoomToFeature(selection, select) {
+    selectFeature(selection) {
+      if (!disposed) reportFeatureSelect(selection)
+    },
+    zoomToFeature(selection, select, pointZoom) {
       if (disposed) return
       if (select) reportFeatureSelect(selection)
-      zoomToFeature(viewport, selection)
+      zoomToFeature(viewport, selection, pointZoom)
       reportFeaturePosition()
     },
     refreshEditableData,
@@ -802,6 +807,7 @@ function createEmptyController(): ViewportController {
     setProjection() {},
     setLayers() {},
     setComposition() {},
+    selectFeature() {},
     zoomToFeature() {},
     refreshEditableData() {},
     setEditVisuals() {},
@@ -863,7 +869,7 @@ function collectFeatureCandidates(
     if (seen.has(key)) continue
     seen.add(key)
     candidates.push({
-      selection: { layerId: group.logicalLayerId, featureId, properties, geometry: feature.geometry, anchor },
+      selection: { layerId: group.logicalLayerId, featureId, linkId: properties[EDIT_RENDER_KEY] === undefined ? linkableFeatureId(feature.id) : undefined, properties, geometry: feature.geometry, anchor },
       priority: getFeatureGeometryPriority(feature),
       order: candidates.length,
     })
@@ -909,7 +915,7 @@ function sameFeatureComposition(
   return left.length === right.length && left.every((feature, index) => feature.id === right[index]?.id)
 }
 
-function zoomToFeature(map: MapLibreMap, selection: FeatureSelectionV1): void {
+function zoomToFeature(map: MapLibreMap, selection: FeatureSelectionV1, pointZoom?: number): void {
   const bounds = getGeometryBounds(selection.geometry)
   if (!bounds) return
 
@@ -917,7 +923,7 @@ function zoomToFeature(map: MapLibreMap, selection: FeatureSelectionV1): void {
   if (bounds[0][0] === bounds[1][0] && bounds[0][1] === bounds[1][1]) {
     map.easeTo({
       center: [bounds[0][0], bounds[0][1]],
-      zoom: Math.min(map.getMaxZoom(), Math.max(map.getZoom(), 14)),
+      zoom: Math.min(map.getMaxZoom(), (pointZoom ?? Math.max(map.getZoom(), 14))),
       duration,
     })
     return

@@ -12,6 +12,7 @@ A map on a page is one `div` element with the class `cartofile`:
   class="cartofile"
   data-map-definition="./config/maps/map-definition.json"
   data-map-profile="./config/profiles/single-standalone.json"
+  data-map-sync-url
   data-feature-definition="./config/features/feature-definition.json"
   aria-label="Interactive world map"
 ></div>
@@ -28,6 +29,10 @@ A map on a page is one `div` element with the class `cartofile`:
 Paths in `data-…` attributes are relative to the page. Paths inside a configuration file are relative to that
 file. Every file starts with a `$schema` line, so editors such as VS Code check it against the JSON Schema while
 you type.
+
+## Share the current view from the address bar
+
+Enable `data-map-sync-url` on a standalone map, or pass `syncUrl: true` to `createMap`. Enable it on at most one map per page; embedded maps otherwise leave the host URL alone. Copy the address from the browser to share the center, zoom, projection, base map, visible layers and any open feature with a stable, unique GeoJSON `id`. Closing the popup removes that feature from the URL. The URL changes in place, without adding browser history entries. Other query parameters are preserved. Layer opacity, custom stacking and the right Swipe pane are not recorded.
 
 ## Make your own map
 

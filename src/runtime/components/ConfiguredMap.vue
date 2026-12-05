@@ -23,11 +23,13 @@ import {
 } from '../localization/locale'
 import {
   createMapState,
-  resolveMapComposition,
   type MapStateStoreV2,
   type ResolvedMapCompositionV2,
 } from '../configuration/resolveMapState'
+import { readMapUrl, restoreLinkedFeature } from '../mapUrl'
 import type {
+  FeatureSelectionV1,
+  InitialView,
   MapDefinitionV2,
   PresentationProfileV3,
   ResolvedFeatureDefinitionV2,
@@ -42,6 +44,7 @@ const props = defineProps<{
   featureDefinitionResource?: string
   accessibleName?: string
   editingIntegration?: EditingIntegration
+  syncUrl: boolean
   onEditingEvent: (event: EditingEvent) => void
   onEditorReady?: (editor: { markChangesSaved(): void }) => void
   onReady: () => void
@@ -49,6 +52,9 @@ const props = defineProps<{
 }>()
 
 const profile = ref<PresentationProfileV3>()
+const initialView = ref<InitialView>()
+const linkedFeature = shallowRef<FeatureSelectionV1>()
+let hasLinkedView = false
 const mapDefinition = ref<MapDefinitionV2>()
 const layers = ref<readonly ResolvedMapLayerV2[]>([])
 const featureDefinition = ref<ResolvedFeatureDefinitionV2>()
@@ -98,13 +104,31 @@ onMounted(async () => {
       requestedLocale,
       localizedFeatureDefinition,
     )
-    const initialComposition = resolveMapComposition(
-      loadedDefinition,
-      loadedProfile,
-      profileResource,
-      requestedLocale,
-      localizedFeatureDefinition,
-    )
+    const urlState = props.syncUrl ? readMapUrl(new URL(window.location.href)) : {}
+    initialView.value = urlState.view ?? loadedProfile.initialView
+    hasLinkedView = Boolean(urlState.view)
+    if (urlState.layers) {
+      const { base, overlays, features } = urlState.layers
+      if (resolvedLayers.some((layer) => layer.role === 'base' && layer.id === base)) state.setBase(base)
+      state.setVisibleOverlays([...new Set(overlays)].filter((id) =>
+        resolvedLayers.some((layer) => layer.role === 'overlay' && layer.id === id)))
+      for (const layer of localizedFeatureDefinition?.layers ?? []) {
+        state.setFeatureVisible(layer.id, features.includes(layer.id))
+      }
+    }
+    if (urlState.feature && localizedFeatureDefinition) {
+      try {
+        linkedFeature.value = await restoreLinkedFeature(
+          localizedFeatureDefinition.layers,
+          urlState.feature,
+          AbortSignal.any([abortController.signal, AbortSignal.timeout(6000)]),
+        )
+      } catch {
+        // An unavailable or stale object link must not prevent the map from opening.
+      }
+      if (abortController.signal.aborted) return
+      if (linkedFeature.value) state.setFeatureVisible(linkedFeature.value.layerId, true)
+    }
     if (loadedProfile.editing?.enabled && props.editingIntegration) {
       const layerIds = new Set(loadedProfile.editing.featureLayers)
       try {
@@ -127,7 +151,7 @@ onMounted(async () => {
     featureLayers.value = localizedFeatureDefinition?.layers ?? []
     profile.value = loadedProfile
     mapState.value = state
-    composition.value = initialComposition
+    composition.value = state.getComposition()
     unsubscribeFromState = state.subscribe(() => {
       composition.value = state.getComposition()
     })
@@ -154,8 +178,11 @@ onBeforeUnmount(() => {
     :aria-busy="!profile && !errorMessage"
   >
     <InteractiveMap
-      v-if="profile && mapDefinition && mapState && composition"
-      :initial-view="profile.initialView"
+      v-if="profile && mapDefinition && mapState && composition && initialView"
+      :initial-view="initialView"
+      :sync-url="syncUrl"
+      :has-linked-view="hasLinkedView"
+      :linked-feature="linkedFeature"
       :interaction-mode="profile.interactionMode"
       :click-tolerance="profile.clickTolerance"
       :search="profile.widgets?.search"

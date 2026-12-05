@@ -23,6 +23,7 @@ export function initializeMapElements(
       const map = createMap(container, {
         mapDefinition,
         profile,
+        ...(container.hasAttribute('data-map-sync-url') ? { syncUrl: true } : {}),
         ...(featureDefinition ? { featureDefinition } : {}),
       })
       maps.push(map)

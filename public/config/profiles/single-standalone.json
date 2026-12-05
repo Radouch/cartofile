@@ -19,7 +19,7 @@
     "visible": ["world-lakes", "world-lines", "world-places"]
   },
   "widgets": {
-    "search": { "photonEndpoint": "https://photon.komoot.io/api/" },
+    "search": { "photonEndpoint": "https://photon.komoot.io/api/", "pointZoom": 10 },
     "measurement": true,
     "swipe": {
       "enabled": true,

@@ -8,5 +8,7 @@ function disposeMaps() {
   for (const map of maps) map.dispose()
 }
 
-window.addEventListener('pagehide', disposeMaps, { once: true })
+window.addEventListener('pagehide', (event) => {
+  if (!event.persisted) disposeMaps()
+})
 if (import.meta.hot) import.meta.hot.dispose(disposeMaps)

@@ -118,7 +118,7 @@ export interface SwipeWidgetConfigV3 {
 }
 
 export interface WidgetsConfigV3 {
-  search?: { photonEndpoint?: string }
+  search?: { photonEndpoint?: string; pointZoom?: number }
   measurement?: boolean | { tools: readonly MeasurementTool[] }
   swipe?: SwipeWidgetConfigV3
 }
@@ -154,6 +154,8 @@ export interface CreateMapOptions {
   profile: string | URL
   featureDefinition?: string | URL
   editingIntegration?: EditingIntegration
+  /** Opt in one map per page to keeping its shareable view in the address bar. */
+  syncUrl?: boolean
 }
 
 export type FeatureGeometryClassV1 = 'Point' | 'LineString' | 'Polygon'
@@ -354,6 +356,8 @@ export interface ResolvedFeatureDefinitionV2 {
 export interface FeatureSelectionV1 {
   readonly layerId: string
   readonly featureId: string
+  /** Stable identifier from the underlying GeoJSON, when available. */
+  readonly linkId?: string
   readonly properties: Readonly<Record<string, unknown>>
   readonly geometry: unknown
   readonly anchor: readonly [longitude: number, latitude: number]

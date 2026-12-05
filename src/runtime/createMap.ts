@@ -95,6 +95,7 @@ export function createMap(container: HTMLElement, options: CreateMapOptions): Ma
       options.featureDefinition !== undefined ? String(options.featureDefinition) : undefined,
     accessibleName,
     editingIntegration: options.editingIntegration,
+    syncUrl: options.syncUrl === true,
     onEditorReady: (editor: { markChangesSaved(): void }) => {
       markChangesSaved = editor.markChangesSaved
     },
