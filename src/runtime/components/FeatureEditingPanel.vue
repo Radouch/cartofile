@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
 
 import { formatCoordinates, matchingRule, parseCoordinates, pointSymbol, featureKey, type Coordinates } from '../editing/featureData'
-import type { EditTarget, FeatureEditor } from '../editing/featureEditor'
+import { findEditTarget, type EditTarget, type FeatureEditor } from '../editing/featureEditor'
 import {
   anchorOf,
   boundsOf,
@@ -35,13 +35,14 @@ const props = defineProps<{
   editor: FeatureEditor
   visibleLayers: readonly ResolvedFeatureLayerV2[]
   selection?: FeatureSelectionV1
+  contextual?: boolean
   /** True when the map is narrow enough for bottom sheets. */
   narrow: boolean
   view: EditingMapView
   /** Changes whenever the map moves, so positions on screen can follow it. */
   cameraVersion: number
 }>()
-const emit = defineEmits<{ visibility: [open: boolean]; clearSelection: [] }>()
+const emit = defineEmits<{ visibility: [open: boolean]; clearSelection: []; contextualEnd: [] }>()
 const editor = props.editor
 const {
   draft, position, longitude, latitude, picking, busy, failure, notice, changeCount, canUndo, detailsChanged,
@@ -161,10 +162,7 @@ const noticeText = computed(() => {
   if (!current) return ''
   const title = titleOf(current.layer, current.feature)
   if (current.status === 'undone') return t('editing.undone', { title })
-  if (current.status === 'submitted') {
-    return t('editing.proposalSubmitted', { title }) +
-      (current.reference ? ' ' + t('editing.reference', { reference: current.reference }) : '')
-  }
+  if (current.status === 'submitted') return t('editing.proposalSubmitted', { title })
   if (current.scope === 'published') return t('editing.published', { title })
   return t(current.operation === 'create' ? 'editing.added'
     : current.operation === 'delete' ? 'editing.deleted' : 'editing.changed', { title })
@@ -176,10 +174,7 @@ const cardNotice = computed(() => {
   const target = selected.value
   if (!current || !target || current.layer.id !== target.layer.id || featureKey(current.feature.id) !== target.key) return ''
   if (current.status === 'undone') return t('editing.cardUndone')
-  if (current.status === 'submitted') {
-    return t('editing.cardSubmitted') +
-      (current.reference ? ' · ' + t('editing.reference', { reference: current.reference }) : '')
-  }
+  if (current.status === 'submitted') return t('editing.cardSubmitted')
   return t(current.scope === 'published' ? 'editing.cardPublished' : 'editing.cardSaved')
 })
 
@@ -381,7 +376,7 @@ function selectFromMap(selection: FeatureSelectionV1 | undefined) {
     selectedKey.value = ''
     return
   }
-  const match = editor.targets.value.find(({ layer, key }) => layer.id === selection.layerId && key === selection.featureId)
+  const match = findEditTarget(editor.targets.value, selection)
   selectedKey.value = match?.key ?? ''
   selectedLayerId.value = match?.layer.id ?? ''
   selectedAnchor.value = match ? [selection.anchor[0], selection.anchor[1]] : undefined
@@ -779,7 +774,28 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-defineExpose({ handleMapPoint, handleShapeChange })
+function beginProposalUpdate(selection: FeatureSelectionV1) {
+  if (!props.contextual || open.value || busy.value) return
+  selectFromMap(selection)
+  startEdit('update')
+  return revealProposalDraft()
+}
+
+function beginProposalCreate(addition: Addition) {
+  if (!props.contextual || open.value || busy.value) return
+  startAdd(addition)
+  return revealProposalDraft()
+}
+
+function revealProposalDraft() {
+  if (!draft.value) return
+  open.value = true
+  emit('visibility', true)
+  if (picking.value) focusLater(() => bar.value)
+  return true
+}
+
+defineExpose({ handleMapPoint, handleShapeChange, beginProposalUpdate, beginProposalCreate })
 
 watch(() => props.selection, (selection) => {
   if (open.value) selectFromMap(selection)
@@ -796,6 +812,13 @@ watch(draft, (current, previous) => {
   const changed = notice.value
   const saved = saving
   saving = false
+  if (props.contextual) {
+    selectedKey.value = ''
+    open.value = false
+    emit('visibility', false)
+    emit('contextualEnd')
+    return
+  }
   if (!saved || !changed) return
   // Stay on the feature after saving, so the next change is one click away.
   const key = changed.status === 'applied' && changed.operation === 'delete' ? undefined : featureKey(changed.feature.id)
@@ -925,7 +948,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="root" class="map-editing" :class="{ 'map-editing--narrow': narrow }" @click.stop>
     <button
-      v-if="!open"
+      v-if="!open && !contextual"
       ref="toggleButton"
       type="button"
       class="map-edit-button map-editing__toggle"
@@ -935,7 +958,7 @@ onBeforeUnmount(() => {
       {{ t('editing.open') }}
     </button>
 
-    <template v-else>
+    <template v-if="open">
       <div
         v-if="mode === 'browse' || mode === 'place' || mode === 'draw'"
         ref="bar"
@@ -1005,6 +1028,7 @@ onBeforeUnmount(() => {
         <template v-else-if="mode === 'place'">
           <p class="map-editing__bar-text" role="status">
             <strong>{{ t('editing.addPoint') }}</strong>
+            <span v-if="contextual && draft"> · {{ draft.layer.title }}</span>
             <span class="map-editing__bar-hint">
               · {{ t('editing.placeHint') }}
               <template v-if="!narrow">· {{ t('editing.escCancels') }}</template>
@@ -1018,6 +1042,7 @@ onBeforeUnmount(() => {
         <template v-else>
           <p class="map-editing__bar-text" role="status">
             <strong>{{ t(shapeKind === 'Polygon' ? 'editing.newArea' : 'editing.newLine') }}</strong>
+            <span v-if="contextual && draft"> · {{ draft.layer.title }}</span>
             <span v-if="!narrow" class="map-editing__bar-hint">
               · {{ t(shapeKind === 'Polygon' ? 'editing.drawAreaHint' : 'editing.drawLineHint') }}
             </span>
@@ -1466,6 +1491,7 @@ onBeforeUnmount(() => {
           >{{ saveText }}</button>
           <button type="button" class="map-edit-button" :disabled="busy" @click="cancelDraft">{{ t('editing.cancel') }}</button>
           <span v-if="editor.intent === 'local'" class="map-editing__muted map-editing__note">{{ t('editing.savedLocallyNote') }}</span>
+          <span v-else-if="contextual" class="map-editing__muted map-editing__note">{{ t('editing.proposalOnly') }}</span>
         </footer>
       </aside>
 
@@ -1494,5 +1520,17 @@ onBeforeUnmount(() => {
       </p>
       <p class="visually-hidden" role="status" aria-live="polite">{{ announcement }}</p>
     </template>
+    <div v-if="contextual && !open && notice" class="map-editing__toast map-editing__toast--proposal" role="status">
+      <span>{{ noticeText }}</span>
+      <button
+        type="button"
+        class="map-edit-button map-edit-button--toast map-edit-button--icon"
+        :aria-label="t('editing.dismiss')"
+        @click="editor.dismissNotice"
+      >×</button>
+    </div>
+    <p v-else-if="contextual && !open && failure" class="map-editing__toast map-editing__toast--proposal map-editing__toast--error" role="alert">
+      {{ failure }}
+    </p>
   </div>
 </template>

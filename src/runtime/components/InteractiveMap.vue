@@ -5,7 +5,7 @@ import type {
   MapStateStoreV2,
   ResolvedMapCompositionV2,
 } from '../configuration/resolveMapState'
-import type { FeatureEditor } from '../editing/featureEditor'
+import { findEditTarget, type FeatureEditor } from '../editing/featureEditor'
 import { renderFeaturePopup, type RenderedFeaturePopupV2 } from '../featurePopup'
 import { useLocalization } from '../localization/locale'
 import { collectAttributions } from '../maplibre/createConfiguredStyle'
@@ -27,6 +27,7 @@ import MeasurementPanel from './MeasurementPanel.vue'
 import FeatureChooser from './FeatureChooser.vue'
 import FeatureEditingPanel, { type EditingMapView } from './FeatureEditingPanel.vue'
 import FeaturePopup from './FeaturePopup.vue'
+import ProposalAddControl from './ProposalAddControl.vue'
 import MapAttribution from './MapAttribution.vue'
 import MapLayerPanel from './MapLayerPanel.vue'
 import MapNavigationControls from './MapNavigationControls.vue'
@@ -84,6 +85,9 @@ const measuring = ref(false)
 const measurementPanel = ref<InstanceType<typeof MeasurementPanel>>()
 const editingOpen = ref(false)
 const editingPanel = ref<InstanceType<typeof FeatureEditingPanel>>()
+const proposalAdd = ref<InstanceType<typeof ProposalAddControl>>()
+const contextualProposals = computed(() => props.editor?.intent === 'proposal')
+let proposalEntry: 'popup' | 'add' | undefined
 const mapWidth = ref(0)
 const defaultCompactBreakpoint = 600
 // Keep the editor at the threshold used by its CSS. The profile only changes layers and details.
@@ -109,6 +113,14 @@ const dividerPosition = computed({
   set: (value: number) => {
     if (swipeEnabled.value) props.stateStore.setSwipePosition(value)
   },
+})
+const canStartProposal = computed(() =>
+  contextualProposals.value && status.value === 'ready' && currentProjection.value === 'mercator' &&
+  !measuring.value && !editingOpen.value,
+)
+const canSuggestChange = computed(() => {
+  const selection = selectedFeature.value
+  return canStartProposal.value && !!selection && !!props.editor && !!findEditTarget(props.editor.targets.value, selection)
 })
 const secondaryClip = computed(() => `inset(0 0 0 ${dividerPosition.value}%)`)
 const secondaryInteractive = computed(
@@ -246,9 +258,7 @@ function initializeIfVisible(): void {
         const editor = props.editor
         const choices =
           editingOpen.value && editor
-            ? selections.filter(({ layerId, featureId }) =>
-                editor.targets.value.some(({ layer, key }) => layer.id === layerId && key === featureId),
-              )
+            ? selections.filter((candidate) => findEditTarget(editor.targets.value, candidate))
             : selections
         clearChoices()
         selectedPane.value = pane
@@ -275,8 +285,8 @@ function initializeIfVisible(): void {
 }
 
 function restoreExtent() {
-  if (status.value !== 'ready' || editingOpen.value) return
-  closeFeaturePopup(false)
+  if (status.value !== 'ready' || (editingOpen.value && !contextualProposals.value)) return
+  if (!editingOpen.value) closeFeaturePopup(false)
   controller?.restoreExtent(props.homeView ?? props.initialView)
 }
 
@@ -303,7 +313,7 @@ function setProjection(projection: MapProjection): void {
 }
 
 function toggleSwipe(): void {
-  if (!swipeEnabled.value || status.value !== 'ready') return
+  if (!swipeEnabled.value || status.value !== 'ready' || (contextualProposals.value && editingOpen.value)) return
   if (!swipeActive.value) {
     props.stateStore.setSwipeActive(true)
     if (swipeAllowLayerSelection.value) {
@@ -402,12 +412,31 @@ function zoomToSelectedFeature(): void {
   controller?.zoomToFeature(selectedPane.value, selectedFeature.value)
 }
 
+function suggestChange(): void {
+  if (!canSuggestChange.value || !selectedFeature.value) return
+  if (editingPanel.value?.beginProposalUpdate(selectedFeature.value)) proposalEntry = 'popup'
+}
+
+function suggestNewFeature(addition: FeatureEditor['additions'][number]): void {
+  if (!canStartProposal.value || !editingPanel.value?.beginProposalCreate(addition)) return
+  proposalEntry = 'add'
+  closeFeaturePopup(false)
+}
+
+function finishProposal(): void {
+  if (proposalEntry === 'add') void nextTick(() => proposalAdd.value?.focus())
+  proposalEntry = undefined
+}
+
 watch([selectedFeature, selectedPane, editingOpen], ([selection, pane, editing]) => {
   controller?.setSelectionHighlight('left', !editing && pane === 'left' ? selection : undefined)
   controller?.setSelectionHighlight('right', !editing && pane === 'right' ? selection : undefined)
 }, { flush: 'post' })
 
-watch(editingOpen, () => {
+watch(editingOpen, (open) => {
+  // Keep the comparison visible. During a proposal both halves route clicks to the
+  // primary viewport, and its settings panel must not cover the editing form.
+  if (open && contextualProposals.value) swipePanelOpen.value = false
   // The editor offers only the features it can edit, so a list from before is out of date.
   if (featureChoices.value && !selectedFeature.value) closeFeaturePopup(false)
   else featureChoices.value = undefined
@@ -555,7 +584,8 @@ onBeforeUnmount(() => {
     class="map-presentation"
     :class="{
       'map-presentation--layer-sheet': useLayerSheet,
-      'map-presentation--editor-control': editingRequested || !!editor,
+      'map-presentation--editor-control': !contextualProposals && (editingRequested || !!editor),
+      'map-presentation--proposals': contextualProposals,
       'map-presentation--single': !swipeActive,
       'map-presentation--swipe': swipeActive,
       'map-presentation--polar': showPolarNote,
@@ -612,10 +642,11 @@ onBeforeUnmount(() => {
     <MapNavigationControls
       ref="navigationControls"
       :target="presentation"
-      :home-enabled="!editingOpen"
+      :home-enabled="contextualProposals || !editingOpen"
+      :tools-disabled="contextualProposals && editingOpen"
       @home="restoreExtent"
       :status="status"
-      :projection-switcher="projectionSwitcher && !editingOpen"
+      :projection-switcher="projectionSwitcher && (contextualProposals || !editingOpen)"
       :projection="currentProjection"
       :swipe-enabled="swipeEnabled"
       :swipe-active="swipeActive"
@@ -628,13 +659,22 @@ onBeforeUnmount(() => {
       @toggle-swipe="toggleSwipe"
     >
       <MeasurementPanel
-        v-if="measurement && status === 'ready' && !editingOpen"
+        v-if="measurement && status === 'ready' && (contextualProposals || !editingOpen)"
+        :disabled="editingOpen"
         ref="measurementPanel"
         :tools="typeof measurement === 'object' ? measurement.tools : undefined"
         :get-center="editingView.getCenter"
         @active="measuring = $event; if ($event) closeFeaturePopup(false)"
         @draw="(geometry) => { controller?.setHighlight('left', geometry); controller?.setHighlight('right', geometry) }"
         @go="controller?.showPoint($event, true)"
+      />
+      <ProposalAddControl
+        v-if="contextualProposals && editor && status === 'ready' && currentProjection === 'mercator'"
+        ref="proposalAdd"
+        :additions="editor.additions"
+        :disabled="!canStartProposal"
+        @open="swipePanelOpen = false"
+        @choose="suggestNewFeature"
       />
     </MapNavigationControls>
 
@@ -657,14 +697,16 @@ onBeforeUnmount(() => {
       :editor="editor"
       :visible-layers="visibleFeatureLayers"
       :selection="selectedFeature"
+      :contextual="contextualProposals"
       :narrow="narrow"
       :view="editingView"
       :camera-version="cameraVersion"
       @visibility="editingOpen = $event"
       @clear-selection="closeFeaturePopup(false)"
+      @contextual-end="finishProposal"
     />
     <p
-      v-else-if="status === 'ready' && editingRequested"
+      v-else-if="status === 'ready' && editingRequested && !contextualProposals"
       class="map-editing__unavailable"
       role="status"
     >
@@ -708,6 +750,8 @@ onBeforeUnmount(() => {
       :compact="compactPresentation"
       :position="selectedFeaturePosition"
       :choice-count="featureChoices?.length"
+      :can-suggest-change="canSuggestChange"
+      @suggest-change="suggestChange"
       @close="closeFeaturePopup"
       @back="backToChoices"
       @zoom="zoomToSelectedFeature"

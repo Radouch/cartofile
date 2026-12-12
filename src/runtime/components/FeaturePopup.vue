@@ -12,6 +12,7 @@ const props = defineProps<{
   popup: RenderedFeaturePopupV2
   position: FeatureScreenPositionV1
   compact?: boolean
+  canSuggestChange?: boolean
   /** How many features the list this one was chosen from has; shows a way back to that list. */
   choiceCount?: number
 }>()
@@ -20,6 +21,7 @@ const emit = defineEmits<{
   close: []
   zoom: []
   back: []
+  suggestChange: []
 }>()
 
 const popupElement = ref<HTMLElement>()
@@ -239,6 +241,12 @@ watch(() => [props.compact, props.position], updatePlacement, { flush: 'post', d
         </div>
 
         <footer class="map-feature-popup__footer">
+          <button
+            v-if="canSuggestChange"
+            type="button"
+            class="map-feature-popup__suggest"
+            @click="emit('suggestChange')"
+          >{{ localization.translate('editing.suggestChange') }}</button>
           <button type="button" class="map-feature-popup__zoom" @click="emit('zoom')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
               <circle cx="10.5" cy="10.5" r="6.5" />

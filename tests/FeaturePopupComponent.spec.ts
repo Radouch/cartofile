@@ -12,7 +12,7 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-async function mountPopup(isCompact: boolean) {
+async function mountPopup(isCompact: boolean, canSuggestChange = false) {
   const title = 'The wreck'
   const popup = ref<RenderedFeaturePopupV2>({
     title,
@@ -27,18 +27,30 @@ async function mountPopup(isCompact: boolean) {
   const onClose = vi.fn()
   const onBack = vi.fn()
   const onZoom = vi.fn()
+  const onSuggestChange = vi.fn()
   const root = document.createElement('div')
   document.body.append(root)
   app = createApp({
     render: () => h(FeaturePopup, { popup: popup.value, compact: compact.value, position: position.value,
-      choiceCount: 2, onClose, onBack, onZoom }),
+      choiceCount: 2, onClose, onBack, onZoom, canSuggestChange, onSuggestChange }),
   })
   app.mount(root)
   await nextTick()
-  return { root, popup, compact, position, onClose, onBack, onZoom }
+  return { root, popup, compact, position, onClose, onBack, onZoom, onSuggestChange }
 }
 
 describe('FeaturePopup', () => {
+  it('offers the contextual suggestion in expanded details only when allowed', async () => {
+    const { root, onSuggestChange } = await mountPopup(true, true)
+    expect(root.querySelector('.map-feature-popup__suggest')).toBeNull()
+    root.querySelector<HTMLButtonElement>('.map-feature-popup__toggle')!.click()
+    await nextTick()
+    const action = root.querySelector<HTMLButtonElement>('.map-feature-popup__suggest')!
+    expect(action.textContent?.trim()).toBe('Suggest a change')
+    action.click()
+    expect(onSuggestChange).toHaveBeenCalledOnce()
+  })
+
   it('unfolds compact details without loading the photo before it is opened', async () => {
     const { root, onBack, onZoom, onClose } = await mountPopup(true)
     const toggle = root.querySelector<HTMLButtonElement>('.map-feature-popup__toggle')!

@@ -13,6 +13,7 @@
   "initialMapState": { "base": "osm-standard", "overlays": [] },
   "initialFeatureState": { "visible": ["world-places", "world-lines", "world-lakes"] },
   "widgets": {
+    "measurement": true,
     "swipe": {
       "enabled": true,
       "initiallyActive": false,

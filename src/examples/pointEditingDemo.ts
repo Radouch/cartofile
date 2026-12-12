@@ -16,6 +16,7 @@ import { applyFeatureChange, readFeatureCollection } from '../runtime/editing/fe
 
 const mapContainer = document.querySelector<HTMLElement>('#editing-map')!
 const workflow = document.querySelector<HTMLSelectElement>('#editing-workflow')!
+if (new URLSearchParams(location.search).get('workflow') === 'proposal') workflow.value = 'proposal'
 const openFile = document.querySelector<HTMLButtonElement>('#open-geojson')!
 const fileInput = document.querySelector<HTMLInputElement>('#geojson-file')!
 const downloadFile = document.querySelector<HTMLButtonElement>('#download-geojson')!

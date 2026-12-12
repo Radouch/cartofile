@@ -8,7 +8,7 @@ import MapControlIcon from './MapControlIcon.vue'
 
 import type { MeasurementTool as Mode } from '../types'
 
-const props = defineProps<{ getCenter: () => Coordinates | undefined; tools?: readonly Mode[] }>()
+const props = defineProps<{ getCenter: () => Coordinates | undefined; tools?: readonly Mode[]; disabled?: boolean }>()
 const modes = computed<readonly Mode[]>(() => props.tools ?? ['position', 'distance', 'area'])
 const emit = defineEmits<{ active: [boolean]; draw: [Geometry | undefined]; go: [Coordinates] }>()
 const locale = useLocalization()
@@ -121,6 +121,7 @@ defineExpose({ addPoint })
     class="map-swipe-toggle"
     :class="{ 'is-active': open }"
     type="button"
+    :disabled="disabled"
     :aria-expanded="open"
     :aria-controls="panelId"
     @click="toggle"

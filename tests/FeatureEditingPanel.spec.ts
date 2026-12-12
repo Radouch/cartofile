@@ -20,14 +20,16 @@ const layer: ResolvedFeatureLayerV2 = {
   legend: [{ id: 'place-entry', ruleId: 'places', label: 'Place', localizedLabel: { en: 'Place' } }],
 }
 
-async function mountPanel() {
-  const submit = vi.fn(async (request: EditRequest): Promise<EditResult> => ({
+async function mountPanel(contextual = false) {
+  const submit = vi.fn(async (request: EditRequest): Promise<EditResult> => contextual ? ({
+    status: 'submitted', reference: 'test-reference',
+  }) : ({
     status: 'applied', scope: 'local',
     feature: request.operation === 'delete' ? null
       : request.operation === 'create' ? { ...request.after, id: 'new-place' } : request.after,
   }))
   const editor: FeatureEditor = await loadFeatureEditor([layer], {
-    intent: 'local',
+    intent: contextual ? 'proposal' : 'local',
     loadSourceData: async () => ({
       type: 'FeatureCollection',
       features: [{
@@ -51,12 +53,14 @@ async function mountPanel() {
   } satisfies EditingMapView
   const props = reactive<{ selection?: FeatureSelectionV1 }>({})
   const panel = ref<InstanceType<typeof FeatureEditingPanel>>()
+  const onVisibility = vi.fn()
+  const onContextualEnd = vi.fn()
   const root = document.createElement('div')
   document.body.append(root)
   const app: App = createApp({
     render: () => h(FeatureEditingPanel, {
       ref: panel, editor, visibleLayers: [layer], selection: props.selection,
-      narrow: false, view, cameraVersion: 0,
+      narrow: false, view, cameraVersion: 0, contextual, onVisibility, onContextualEnd,
     }),
   })
   app.mount(root)
@@ -68,16 +72,53 @@ async function mountPanel() {
       layerId: layer.id, featureId: featureKey('museum')!, properties: {}, geometry: null, anchor: [14.437, 50.091],
     }
     await settle()
+    return props.selection
   }
   const button = (text: string) => [...root.querySelectorAll<HTMLButtonElement>('button')]
     .find((candidate) => candidate.textContent?.trim() === text || candidate.getAttribute('aria-label') === text)!
   const tab = (name: string) => [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
     .find((candidate) => candidate.textContent?.trim().startsWith(name))!
   const visiblePane = () => root.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')!
-  return { app, root, editor, view, panel, submit, settle, select, button, tab, visiblePane }
+  return { app, root, editor, view, panel, submit, settle, select, button, tab, visiblePane, onVisibility, onContextualEnd }
 }
 
 describe('FeatureEditingPanel', () => {
+  it('opens a contextual edit directly and returns without changing the map on submit', async () => {
+    const { app, root, panel, editor, settle, select, button, submit, onVisibility, onContextualEnd } = await mountPanel(true)
+    const selection = await select()
+    expect(root.querySelector('.map-editing__toggle')).toBeNull()
+    expect(panel.value!.beginProposalUpdate({ ...selection, featureId: 'missing' })).toBeUndefined()
+    expect(panel.value!.beginProposalUpdate({ ...selection, featureId: 'museum', linkId: 'museum' })).toBe(true)
+    await settle()
+    expect(root.querySelector('.map-editing__bar')).toBeNull()
+    expect(button('Submit proposal')).toBeDefined()
+    editor.setPosition([14.5, 50.1])
+    await settle()
+    button('Submit proposal').click()
+    await settle()
+    expect(submit).toHaveBeenCalledOnce()
+    expect(onVisibility.mock.calls).toEqual([[true], [false]])
+    expect(onContextualEnd).toHaveBeenCalledOnce()
+    const toast = root.querySelector('.map-editing__toast')?.textContent
+    expect(toast).toContain('Proposal for “The quiet museum” sent.')
+    expect(toast).not.toContain('test-reference')
+    expect(editor.targets.value[0]?.feature.geometry).toEqual({ type: 'Point', coordinates: [14.437, 50.091] })
+    app.unmount()
+  })
+
+  it('allows cancelling contextual placement without submitting or entering browse mode', async () => {
+    const { app, root, panel, editor, settle, button, submit, onVisibility } = await mountPanel(true)
+    expect(panel.value!.beginProposalCreate(editor.additions[0]!)).toBe(true)
+    await settle()
+    expect(root.querySelector('.map-editing__bar')).not.toBeNull()
+    button('Cancel').click()
+    await settle()
+    expect(onVisibility.mock.calls).toEqual([[true],[false]])
+    expect(root.querySelector('.map-editing__bar')).toBeNull()
+    expect(submit).not.toHaveBeenCalled()
+    app.unmount()
+  })
+
   it('selects a clicked point, rings it on the map and offers its actions', async () => {
     const { app, root, view, settle, select, button } = await mountPanel()
     root.querySelector<HTMLButtonElement>('.map-editing__toggle')!.click()

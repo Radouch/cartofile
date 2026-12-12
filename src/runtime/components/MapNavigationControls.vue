@@ -9,6 +9,7 @@ const props = defineProps<{
   status: 'loading' | 'ready' | 'fatal'
   target?: HTMLElement
   homeEnabled?: boolean
+  toolsDisabled?: boolean
   projectionSwitcher: boolean
   projection: MapProjection
   swipeEnabled?: boolean
@@ -125,7 +126,7 @@ defineExpose({
         type="button"
         :aria-label="localization.translate('navigation.mercator')"
         :aria-pressed="projection === 'mercator'"
-        :disabled="status !== 'ready'"
+        :disabled="status !== 'ready' || toolsDisabled"
         @click="emit('update:projection', 'mercator')"
       >
         2D
@@ -134,7 +135,7 @@ defineExpose({
         type="button"
         :aria-label="localization.translate('navigation.globe')"
         :aria-pressed="projection === 'globe'"
-        :disabled="status !== 'ready'"
+        :disabled="status !== 'ready' || toolsDisabled"
         @click="emit('update:projection', 'globe')"
       >
         3D
@@ -151,7 +152,7 @@ defineExpose({
       :aria-expanded="swipeAllowLayerSelection ? Boolean(swipePanelOpen) : undefined"
       :aria-controls="swipeAllowLayerSelection ? swipePanelId : undefined"
       :aria-pressed="swipeAllowLayerSelection ? undefined : Boolean(swipeActive)"
-      :disabled="status !== 'ready'"
+      :disabled="status !== 'ready' || toolsDisabled"
       @click="emit('toggle-swipe')"
     >
       <svg class="map-swipe-toggle__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">

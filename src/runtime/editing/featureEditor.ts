@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef } from 'vue'
-import type { FeatureGeometryClassV1, ResolvedFeatureLayerV2 } from '../types'
+import type { FeatureGeometryClassV1, FeatureSelectionV1, ResolvedFeatureLayerV2 } from '../types'
 import {
   applyFeatureChange,
   EDIT_RENDER_KEY,
@@ -70,6 +70,16 @@ interface LocalChange {
 
 export type FeatureEditor = Awaited<ReturnType<typeof loadFeatureEditor>>
 export type EditTarget = FeatureEditor['targets']['value'][number]
+
+/** Map hits carry a typed editing key; search and shared URLs can carry an untyped ID. */
+export function findEditTarget(targets: readonly EditTarget[], selection: FeatureSelectionV1): EditTarget | undefined {
+  const exact = targets.find(({ layer, key }) => layer.id === selection.layerId && key === selection.featureId)
+  if (exact || selection.linkId === undefined) return exact
+  const candidates = targets.filter(({ layer, feature }) =>
+    layer.id === selection.layerId && feature.id != null && String(feature.id) === selection.linkId)
+  // Never guess if a string ID and numeric ID happen to serialize alike.
+  return candidates.length === 1 ? candidates[0] : undefined
+}
 
 export async function loadFeatureEditor(
   layers: readonly ResolvedFeatureLayerV2[],
