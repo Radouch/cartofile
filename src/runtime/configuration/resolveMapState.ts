@@ -59,6 +59,7 @@ export interface ResolvedMapCompositionV2 {
 
 export interface MapStateStoreV2 {
   readonly state: MapStateSnapshotV2
+  reset(): void
   getState(): MapStateSnapshotV2
   getComposition(): ResolvedMapCompositionV2
   setBase(layerId: string): void
@@ -272,6 +273,10 @@ export function createMapState(
   const store: MapStateStoreV2 = {
     get state() {
       return currentState
+    },
+    reset() {
+      currentState = resolveMapState(definition, profile, profileResource, featureDefinition)
+      notify()
     },
     getState() {
       return currentState

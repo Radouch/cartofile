@@ -143,6 +143,7 @@ export const presentationProfileSchema = {
         id: { type: 'string', pattern: '\\S', maxLength: 256 },
       },
     },
+    allowLayerReorder: { type: 'boolean' },
     desktopLayerControl: { enum: ['groups', 'button'] },
     projectionSwitcher: {
       type: 'boolean',

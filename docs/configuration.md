@@ -287,14 +287,17 @@ start active with pre-configured right-pane layers:
 - Initial overlay rendering order follows map-definition order. The layer list
   may change the order for the current map instance without mutating either
   configuration resource.
-- `widgets.swipe.enabled` enables the Swipe button in the bottom-left corner.
+- `allowLayerReorder` is a top-level boolean. Its default is `true`. With two or more
+  layers in a group, **Reorder** reveals the move buttons. Set it to `false` to
+  keep the configured stacking order while still allowing visibility changes.
+- `widgets.swipe.enabled` enables the Compare button in the bottom-left corner.
 - `widgets.swipe.initiallyActive` (default `false`) starts the map with swipe
   comparison active. It cannot be `true` when `enabled` is `false`.
 - `widgets.swipe.initialPosition` (default `50`) sets the initial vertical
   divider position as a percentage from `0` to `100`.
 - `widgets.swipe.allowLayerSelection` (default `true`) lets readers choose
   basemaps, overlays, and feature layers for each side in the swipe panel. When
-  `false`, the Swipe button toggles comparison on and off using the configured
+  `false`, the Compare button toggles comparison on and off using the configured
   layers.
 - The left swipe pane mirrors the main map's basemap, overlays, and feature
   layers (synced with the layer panel).
@@ -304,8 +307,9 @@ start active with pre-configured right-pane layers:
   omitted, `right.base` defaults to the initial base layer and `right.overlays`
   and `right.featureLayers` default to empty lists.
 - `widgets.swipe.left.label` and `widgets.swipe.right.label` are optional
-  localized strings; when omitted, the runtime uses localized "Left" and "Right"
-  labels.
+  localized captions. Each appears beside the divider only when supplied and
+  stays fixed when layers change. For an unlabeled side, screen readers use
+  the localized "Left" or "Right".
 - A base-map control replaces the active base for that side; it never appends
   another base.
 - XYZ, WMS, and WMTS overlays expose session opacity. Hillshade does not expose

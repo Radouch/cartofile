@@ -185,6 +185,8 @@ onBeforeUnmount(() => {
     <InteractiveMap
       v-if="profile && mapDefinition && mapState && composition && initialView"
       :initial-view="initialView"
+      :home-view="profile.initialView"
+      :allow-layer-reorder="profile.allowLayerReorder !== false"
       :sync-url="syncUrl"
       :keep-initial-view="keepInitialView"
       :linked-feature="linkedFeature"

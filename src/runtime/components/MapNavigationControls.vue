@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type { MapProjection } from '../types'
 import { useLocalization } from '../localization/locale'
@@ -7,6 +7,8 @@ import MapControlIcon from './MapControlIcon.vue'
 
 const props = defineProps<{
   status: 'loading' | 'ready' | 'fatal'
+  target?: HTMLElement
+  homeEnabled?: boolean
   projectionSwitcher: boolean
   projection: MapProjection
   swipeEnabled?: boolean
@@ -17,6 +19,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  home: []
   'zoom-in': []
   'zoom-out': []
   'update:projection': [projection: MapProjection]
@@ -25,6 +28,40 @@ const emit = defineEmits<{
 
 const localization = useLocalization()
 const swipeButton = ref<HTMLButtonElement>()
+
+const fullscreen = ref(false)
+const fullscreenError = ref(false)
+const fullscreenLabel = computed(() => localization.value.translate(
+  fullscreen.value ? 'navigation.exitFullscreen' : 'navigation.fullscreen',
+))
+const canFullscreen = computed(() => props.target?.ownerDocument.fullscreenEnabled &&
+  typeof props.target.requestFullscreen === 'function')
+
+watch(() => props.target, (element, _, cleanup) => {
+  if (!element) return
+  const doc = element.ownerDocument
+  function sync() {
+    // Inside a shadow tree document.fullscreenElement is the host.
+    const root = element?.getRootNode() as Document | ShadowRoot
+    fullscreen.value = root.fullscreenElement === element
+    fullscreenError.value = false
+  }
+  sync()
+  doc.addEventListener('fullscreenchange', sync)
+  cleanup(() => doc.removeEventListener('fullscreenchange', sync))
+}, { immediate: true })
+
+async function toggleFullscreen() {
+  const element = props.target
+  if (!element) return
+  fullscreenError.value = false
+  try {
+    if (fullscreen.value) await element.ownerDocument.exitFullscreen()
+    else await element.requestFullscreen()
+  } catch {
+    fullscreenError.value = true
+  }
+}
 
 defineExpose({
   focusSwipeButton() {
@@ -53,7 +90,29 @@ defineExpose({
     >
       <MapControlIcon name="minus" />
     </button>
+    <button
+      v-if="homeEnabled"
+      type="button"
+      :aria-label="localization.translate('navigation.home')"
+      :title="localization.translate('navigation.home')"
+      :disabled="status !== 'ready'"
+      @click="emit('home')"
+    >
+      <MapControlIcon name="home" />
+    </button>
+    <button
+      v-if="canFullscreen"
+      type="button"
+      :aria-label="fullscreenLabel"
+      :title="fullscreenLabel"
+      @click="toggleFullscreen"
+    >
+      <MapControlIcon :name="fullscreen ? 'shrink' : 'expand'" />
+    </button>
   </div>
+  <p v-if="fullscreenError" role="status" class="map-presentation__warning">
+    {{ localization.translate('navigation.fullscreenError') }}
+  </p>
 
   <div v-if="projectionSwitcher || swipeEnabled || $slots.default" class="map-presentation__bottom-left">
     <div

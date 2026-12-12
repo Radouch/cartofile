@@ -37,6 +37,8 @@ import { mapWarningMessageKeys } from './mapWarning'
 
 const props = defineProps<{
   initialView: InitialView
+  homeView?: InitialView
+  allowLayerReorder?: boolean
   syncUrl?: boolean
   keepInitialView?: boolean
   linkedFeature?: FeatureSelectionV1
@@ -61,6 +63,7 @@ const props = defineProps<{
   onFatal: (error: Error) => void
 }>()
 
+const presentation = ref<HTMLElement>()
 const primaryContainer = ref<HTMLElement>()
 const secondaryContainer = ref<HTMLElement>()
 const navigationControls = ref<InstanceType<typeof MapNavigationControls>>()
@@ -107,12 +110,6 @@ const dividerPosition = computed({
     if (swipeEnabled.value) props.stateStore.setSwipePosition(value)
   },
 })
-const leftSwipeLabel = computed(
-  () => swipe.value?.left.label ?? localization.value.translate('swipe.left'),
-)
-const rightSwipeLabel = computed(
-  () => swipe.value?.right.label ?? localization.value.translate('swipe.right'),
-)
 const secondaryClip = computed(() => `inset(0 0 0 ${dividerPosition.value}%)`)
 const secondaryInteractive = computed(
   () => swipeActive.value && !editingOpen.value && !measuring.value && (swipe.value?.right.features.length ?? 0) > 0,
@@ -275,6 +272,20 @@ function initializeIfVisible(): void {
     },
   })
   syncPolarNoDataDescription()
+}
+
+function restoreExtent() {
+  if (status.value !== 'ready' || editingOpen.value) return
+  closeFeaturePopup(false)
+  controller?.restoreExtent(props.homeView ?? props.initialView)
+}
+
+function resetMap() {
+  if (status.value !== 'ready' || editingOpen.value || measuring.value) return
+  swipePanelOpen.value = false
+  props.stateStore.reset()
+  setProjection((props.homeView ?? props.initialView).projection)
+  restoreExtent()
 }
 
 function zoomIn(): void {
@@ -540,6 +551,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
+    ref="presentation"
     class="map-presentation"
     :class="{
       'map-presentation--layer-sheet': useLayerSheet,
@@ -573,8 +585,8 @@ onBeforeUnmount(() => {
       v-if="swipeActive"
       v-model="dividerPosition"
       :disabled="status !== 'ready'"
-      :left-label="leftSwipeLabel"
-      :right-label="rightSwipeLabel"
+      :left-label="swipe?.left.label"
+      :right-label="swipe?.right.label"
     />
 
     <SearchPanel
@@ -587,6 +599,9 @@ onBeforeUnmount(() => {
     />
 
     <MapLayerPanel
+      :allow-reorder="allowLayerReorder"
+      :can-reset="!editingOpen && !measuring && status === 'ready'"
+      @reset-map="resetMap"
       :layers="layers"
       :feature-layers="featureLayers"
       :composition="composition"
@@ -596,6 +611,9 @@ onBeforeUnmount(() => {
 
     <MapNavigationControls
       ref="navigationControls"
+      :target="presentation"
+      :home-enabled="!editingOpen"
+      @home="restoreExtent"
       :status="status"
       :projection-switcher="projectionSwitcher && !editingOpen"
       :projection="currentProjection"

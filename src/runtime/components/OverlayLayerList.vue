@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import type {
   MapStateStoreV2,
@@ -9,12 +9,13 @@ import { useLocalization } from '../localization/locale'
 import MapControlIcon from './MapControlIcon.vue'
 import { supportsLayerOpacity, type ResolvedMapLayerV2 } from '../types'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   layers: readonly ResolvedMapLayerV2[]
   composition: ResolvedMapCompositionV2
   stateStore: MapStateStoreV2
   disabled?: boolean
-}>()
+  allowReorder?: boolean
+}>(), { allowReorder: true })
 
 const overlayLayers = computed(() => {
   const layersById = new Map(
@@ -29,6 +30,9 @@ const overlayLayers = computed(() => {
     .reverse()
 })
 const localization = useLocalization()
+const reorderMode = ref(false)
+const canReorder = computed(() => props.allowReorder && overlayLayers.value.length > 1)
+const visibleCount = computed(() => overlayLayers.value.filter((layer) => isVisible(layer.id)).length)
 
 function isVisible(layerId: string): boolean {
   return props.composition.mapState.overlayIds.includes(layerId)
@@ -54,7 +58,7 @@ function setOpacity(layerId: string, event: Event): void {
 }
 
 function moveOverlay(layerId: string, direction: 'up' | 'down'): void {
-  if (props.disabled) return
+  if (props.disabled || !props.allowReorder) return
   props.stateStore.moveOverlay(layerId, direction)
 }
 </script>
@@ -63,7 +67,12 @@ function moveOverlay(layerId: string, direction: 'up' | 'down'): void {
   <details class="map-control map-control--overlays">
     <summary class="map-control__summary">
       <MapControlIcon name="layers" />
-      <span>{{ localization.translate('overlay.summary') }}</span>
+      <span>
+        {{ localization.translate('overlay.summary') }}
+        <small class="map-control__summary-context">
+          {{ localization.translate('layers.activeCount', { count: visibleCount, total: overlayLayers.length }) }}
+        </small>
+      </span>
       <MapControlIcon name="chevron" class="map-control__chevron" />
     </summary>
     <div
@@ -71,7 +80,19 @@ function moveOverlay(layerId: string, direction: 'up' | 'down'): void {
       role="group"
       :aria-label="localization.translate('overlay.controls')"
     >
-      <p v-if="overlayLayers.length > 0" class="map-control__hint">
+      <div v-if="canReorder" class="map-control__modes">
+        <button
+          type="button"
+          class="map-control__icon-button map-control__mode"
+          data-map-overlay-reorder
+          :aria-pressed="reorderMode"
+          :disabled="disabled"
+          @click="reorderMode = !reorderMode"
+        >
+          {{ localization.translate('layers.reorder') }}
+        </button>
+      </div>
+      <p v-if="canReorder && reorderMode" class="map-control__hint">
         {{ localization.translate('overlay.orderHint') }}
       </p>
       <div
@@ -91,7 +112,7 @@ function moveOverlay(layerId: string, direction: 'up' | 'down'): void {
             />
             <span>{{ layer.title }}</span>
           </label>
-          <div class="map-control__layer-order">
+          <div v-if="canReorder && reorderMode" class="map-control__layer-order">
             <button
               type="button"
               class="map-control__icon-button"

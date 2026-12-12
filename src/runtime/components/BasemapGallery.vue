@@ -17,6 +17,9 @@ const props = defineProps<{
 }>()
 
 const basemaps = computed(() => props.layers.filter((layer) => layer.role === 'base'))
+const activeBasemap = computed(() =>
+  basemaps.value.find((layer) => layer.id === props.composition.mapState.baseId),
+)
 const localization = useLocalization()
 
 function selectBasemap(layerId: string): void {
@@ -29,7 +32,10 @@ function selectBasemap(layerId: string): void {
   <details class="map-control map-control--basemaps">
     <summary class="map-control__summary">
       <MapControlIcon name="map" />
-      <span>{{ localization.translate('basemap.summary') }}</span>
+      <span>
+        {{ localization.translate('basemap.summary') }}
+        <small v-if="activeBasemap" class="map-control__summary-context">{{ activeBasemap.title }}</small>
+      </span>
       <MapControlIcon name="chevron" class="map-control__chevron" />
     </summary>
     <div

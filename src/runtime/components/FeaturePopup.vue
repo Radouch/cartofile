@@ -41,8 +41,9 @@ const detailId = `map-feature-detail-${useId()}`
 const detailVisible = computed(() => !props.compact || expanded.value)
 const detailNodes = computed(() => {
   const [first, ...rest] = props.popup.nodes
-  // The card already shows the title. Skip only a matching leading heading, not custom content.
-  if (props.compact && first?.type === 'element' && /^h[1-6]$/.test(first.tag) &&
+  // The sticky card header already shows the title. Skip only a matching leading heading,
+  // not custom content elsewhere in the template.
+  if (first?.type === 'element' && /^h[1-6]$/.test(first.tag) &&
     first.children.length === 1 && first.children[0]?.type === 'text' &&
     first.children[0].text.trim() === props.popup.title.trim()) return rest
   return props.popup.nodes
@@ -71,6 +72,10 @@ function applyManualPosition(position: FeatureScreenPositionV1): void {
 function currentPosition(): FeatureScreenPositionV1 | undefined {
   const element = popupElement.value
   return element && { x: element.offsetLeft, y: element.offsetTop }
+}
+
+function startHeaderMove(event: PointerEvent) {
+  if (event.target instanceof Element && !event.target.closest('button')) startMove(event)
 }
 
 function startMove(event: PointerEvent): void {
@@ -162,7 +167,14 @@ watch(() => [props.compact, props.position], updatePlacement, { flush: 'post', d
     @click.stop
     @keydown.esc.stop.prevent="emit('close')"
   >
-    <header class="map-feature-popup__header">
+    <header
+      class="map-feature-popup__header"
+      @pointerdown="startHeaderMove"
+      @pointermove="movePopup"
+      @pointerup="stopMove"
+      @pointercancel="stopMove"
+      @lostpointercapture="stopMove"
+    >
       <button
         type="button"
         class="map-feature-popup__grip"
@@ -186,15 +198,13 @@ watch(() => [props.compact, props.position], updatePlacement, { flush: 'post', d
         v-if="choiceCount"
         type="button"
         class="map-feature-popup__back"
+        :title="localization.translate('feature.backToChoices', { count: choiceCount })"
         :aria-label="localization.translate('feature.backToChoices', { count: choiceCount })"
         @click="emit('back')"
       >
         <span aria-hidden="true">‹</span>
-        <span v-if="!compact" class="map-feature-popup__back-label">
-          {{ localization.translate('feature.backToChoices', { count: choiceCount }) }}
-        </span>
       </button>
-      <h2 v-if="compact" class="map-feature-popup__title">{{ popup.title }}</h2>
+      <h2 class="map-feature-popup__title" :title="popup.title">{{ popup.title }}</h2>
       <button
         v-if="compact"
         type="button"

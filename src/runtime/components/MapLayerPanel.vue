@@ -12,14 +12,17 @@ import BasemapGallery from './BasemapGallery.vue'
 import FeatureLayerList from './FeatureLayerList.vue'
 import OverlayLayerList from './OverlayLayerList.vue'
 
-defineProps<{
+withDefaults(defineProps<{
   layers: readonly ResolvedMapLayerV2[]
   featureLayers: readonly ResolvedFeatureLayerV2[]
   composition: ResolvedMapCompositionV2
   stateStore: MapStateStoreV2
   disabled: boolean
-}>()
+  allowReorder?: boolean
+  canReset?: boolean
+}>(), { allowReorder: true })
 
+const emit = defineEmits<{ 'reset-map': [] }>()
 const localization = useLocalization()
 const instanceId = useId().replace(/[^A-Za-z0-9_-]/g, '')
 const panelId = `map-layer-panel-${instanceId}`
@@ -85,6 +88,7 @@ function closeSheet(): void {
     />
     <OverlayLayerList
       :name="sectionGroup"
+      :allow-reorder="allowReorder"
       :layers="layers"
       :composition="composition"
       :state-store="stateStore"
@@ -92,10 +96,20 @@ function closeSheet(): void {
     />
     <FeatureLayerList
       :name="sectionGroup"
+      :allow-reorder="allowReorder"
       :feature-layers="featureLayers"
       :composition="composition"
       :state-store="stateStore"
       :disabled="disabled"
     />
+    <button
+      v-if="canReset"
+      type="button"
+      class="map-control__icon-button map-control__mode map-layer-reset"
+      :disabled="disabled"
+      @click="emit('reset-map')"
+    >
+      {{ localization.translate('navigation.resetMap') }}
+    </button>
   </div>
 </template>

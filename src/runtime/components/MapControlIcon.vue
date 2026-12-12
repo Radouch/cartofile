@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ name: 'map' | 'layers' | 'features' | 'chevron' | 'up' | 'down' | 'check' | 'plus' | 'minus' | 'close' }>()
+defineProps<{ name: 'map' | 'layers' | 'features' | 'chevron' | 'up' | 'down' | 'check' | 'home' | 'expand' | 'shrink' | 'plus' | 'minus' | 'close' }>()
 </script>
 
 <template>
@@ -15,6 +15,9 @@ defineProps<{ name: 'map' | 'layers' | 'features' | 'chevron' | 'up' | 'down' | 
     <path v-else-if="name === 'check'" d="m5 12 4 4 10-10" />
     <path v-else-if="name === 'plus'" d="M5 12h14M12 5v14" />
     <path v-else-if="name === 'minus'" d="M5 12h14" />
+    <path v-else-if="name === 'home'" d="M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10" />
+    <path v-else-if="name === 'expand'" d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6" />
+    <path v-else-if="name === 'shrink'" d="M10 4v6H4m10-6v6h6M4 14h6v6m4 0v-6h6" />
     <path v-else d="m6 6 12 12M18 6 6 18" />
   </svg>
 </template>

@@ -57,6 +57,7 @@ export interface CreateSwipeControllerOptions {
 
 export interface SwipeController {
   resize(): void
+  restoreExtent(view: InitialView): void
   zoomIn(): void
   zoomOut(): void
   setProjection(projection: MapProjection): void
@@ -312,6 +313,11 @@ export function createSwipeController({
 
   return {
     resize,
+    restoreExtent({ center, zoom }) {
+      if (disposed) return
+      withoutCameraSync(() => primary?.setCamera({ center: [...center], zoom, bearing: 0, pitch: 0 }))
+      synchronizeCamera(true)
+    },
     zoomIn,
     zoomOut,
     setProjection,
@@ -404,6 +410,7 @@ function toMapError(error: unknown): Error {
 function createEmptyController(): SwipeController {
   return {
     resize() {},
+    restoreExtent() {},
     zoomIn() {},
     zoomOut() {},
     setProjection() {},
