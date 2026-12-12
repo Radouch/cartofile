@@ -221,6 +221,80 @@ describe('createMap', () => {
     })
   })
 
+  it('returns both panes to the profile extent even when opening a different URL view', async () => {
+    const original = window.location.href
+    const url = new URL(original)
+    url.searchParams.set('cf-view', '[10,20,4,"mercator"]')
+    window.history.replaceState(null, '', url)
+    loadPresentationProfile.mockResolvedValueOnce({
+      ...swipeProfile, allowLayerReorder: false,
+    })
+    const container = document.createElement('div')
+    const map = createMap(container, { ...validOptions, syncUrl: true })
+    try {
+      await map.ready
+      await nextTick()
+      const root = mapContent(container)
+      expect(root.querySelector('.swipe-divider__side-label--left')?.textContent).toBe('Left view')
+      expect(root.querySelector('[data-map-overlay-reorder]')).toBeNull()
+      root.querySelector<HTMLButtonElement>('[data-map-base-id="alternate"]')!.click()
+      await nextTick()
+      root.querySelector<HTMLButtonElement>('[aria-label="Return to initial extent"]')!.click()
+      await nextTick()
+      expect(viewportInstances).toHaveLength(2)
+      for (const pane of viewportInstances) {
+        expect(pane.setCamera).toHaveBeenLastCalledWith({ center: [12, 49], zoom: 8, bearing: 0, pitch: 0 })
+      }
+      expect(root.querySelector('[data-map-base-id="alternate"]')?.getAttribute('aria-pressed')).toBe('true')
+      expect(root.querySelector('[aria-label="Show 2D Mercator map"]')?.getAttribute('aria-pressed')).toBe('true')
+      root.querySelector<HTMLButtonElement>('.map-layer-reset')!.click()
+      await nextTick()
+      expect(root.querySelector('[data-map-base-id="standard"]')?.getAttribute('aria-pressed')).toBe('true')
+      expect(root.querySelector('[aria-label="Show 3D globe"]')?.getAttribute('aria-pressed')).toBe('true')
+    } finally {
+      map.dispose()
+      window.history.replaceState(null, '', original)
+    }
+  })
+
+  it('tracks fullscreen changes on its own shadow root and handles rejected requests', async () => {
+    const container = document.createElement('div')
+    const doc = document
+    const saved = Object.getOwnPropertyDescriptor(doc, 'fullscreenEnabled')
+    const request = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'requestFullscreen')
+    const enter = vi.fn().mockRejectedValueOnce(new Error('Denied'))
+    Object.defineProperty(doc, 'fullscreenEnabled', { configurable: true, value: true })
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: enter })
+    const map = createMap(container, validOptions)
+    try {
+      await map.ready
+      await nextTick()
+      const host = mapContent(container)
+      const target = host.querySelector<HTMLElement>('.map-presentation')!
+      const button = host.querySelector<HTMLButtonElement>('[aria-label="Full screen"]')!
+      button.click()
+      await Promise.resolve()
+      await nextTick()
+      expect(enter).toHaveBeenCalledOnce()
+      expect(host.textContent).toContain('Full screen is unavailable.')
+      Object.defineProperty(target.getRootNode(), 'fullscreenElement', { configurable: true, value: target })
+      doc.dispatchEvent(new Event('fullscreenchange'))
+      await nextTick()
+      expect(button.getAttribute('aria-label')).toBe('Exit full screen')
+      expect(host.textContent).not.toContain('Full screen is unavailable.')
+      Reflect.deleteProperty(target.getRootNode(), 'fullscreenElement')
+      doc.dispatchEvent(new Event('fullscreenchange'))
+      await nextTick()
+      expect(button.getAttribute('aria-label')).toBe('Full screen')
+    } finally {
+      map.dispose()
+      if (saved) Object.defineProperty(doc, 'fullscreenEnabled', saved)
+      else Reflect.deleteProperty(doc, 'fullscreenEnabled')
+      if (request) Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', request)
+      else Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen')
+    }
+  })
+
   it('requires an HTML element container', () => {
     expect(() => createMap(null as unknown as HTMLElement, validOptions)).toThrow(TypeError)
   })
@@ -358,8 +432,11 @@ describe('createMap', () => {
         }),
       }),
     )
-    expect(mapContent(container).textContent).not.toContain('Left view')
-    expect(mapContent(container).textContent).not.toContain('Right view')
+    const divider = mapContent(container).querySelector('[role="separator"]')!
+    expect(divider.querySelector('.swipe-divider__side-label--left[aria-hidden="true"]')?.textContent).toBe('Left view')
+    expect(divider.querySelector('.swipe-divider__side-label--right[aria-hidden="true"]')?.textContent).toBe('Right view')
+    expect(divider.getAttribute('aria-valuetext')).toContain('Left view')
+    expect(divider.getAttribute('aria-valuetext')).toContain('Right view')
     expect(mapContent(container).querySelector('[aria-hidden="true"][inert]')).not.toBeNull()
   })
 
@@ -505,6 +582,7 @@ describe('createMap', () => {
     await nextTick()
     expect(swipeButton?.getAttribute('aria-pressed')).toBe('true')
     expect(mapContent(container).querySelector('.swipe-divider')).not.toBeNull()
+    expect(mapContent(container).querySelector('.swipe-divider__side-label')).toBeNull()
     expect(mapContent(container).querySelector('.map-swipe-panel')).toBeNull()
 
     swipeButton?.click()
@@ -539,7 +617,9 @@ describe('createMap', () => {
       }),
     )
 
-    mapContent(container).querySelector<HTMLButtonElement>('[data-map-overlay-move-up="imagery"]')?.click()
+    mapContent(container).querySelector<HTMLButtonElement>('[data-map-overlay-reorder]')!.click()
+    await nextTick()
+    mapContent(container).querySelector<HTMLButtonElement>('[data-map-overlay-move-up="imagery"]')!.click()
     await nextTick()
     expect(viewportInstances[0]?.setLayers).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -559,6 +639,13 @@ describe('createMap', () => {
     const terrainOpacity = mapContent(container).querySelector<HTMLInputElement>(
       '[data-map-overlay-opacity-id="terrain"]',
     )
+    expect(mapContent(container).querySelector('[data-map-overlay-move-up]')).toBeNull()
+    const reorder = mapContent(container).querySelector<HTMLButtonElement>('[data-map-overlay-reorder]')!
+    expect(reorder.getAttribute('aria-pressed')).toBe('false')
+    reorder.click()
+    await nextTick()
+    expect(reorder.getAttribute('aria-pressed')).toBe('true')
+
     const imageryMoveUp = mapContent(container).querySelector<HTMLButtonElement>(
       '[data-map-overlay-move-up="imagery"]',
     )

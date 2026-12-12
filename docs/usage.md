@@ -152,9 +152,33 @@ browser.
 Reload the page. If something is wrong, the map shows a message that names the file and the exact setting, for
 example that `/initialFeatureState/visible/0` in the profile references an unknown feature layer.
 
+## Navigation and layers
+
+The house button closes the current feature and returns to the center and zoom
+in the profile, even after opening a shared URL. It preserves the current projection
+and layers. To restore the projection, layer visibility, order, opacity and comparison
+settings too, open a layer group and choose **Reset map and layers**. This leaves
+the map without a selected feature. Reset is unavailable while measuring or editing.
+
+When the browser permits full screen, the button below the house expands only
+this map. Press Escape or use the same button to return to the page.
+
+Open **Layers and legend**, then choose **Legend** to see symbols for visible
+feature layers. Choose it again to return to the checkboxes. **Reorder** reveals
+the buttons for moving layers. The first row draws above the others.
+
+Three starting points for a presentation profile are available without changing
+the underlying map data.
+
+| Layout | Profile settings |
+| --- | --- |
+| Full | Use the default desktop groups and enable search, measurement and comparison as needed. |
+| Compact | Set `"desktopLayerControl": "button"` to keep a single Layers button at every width. |
+| Minimal | Use the compact setting, set `"allowLayerReorder": false` and `"projectionSwitcher": false`, and omit `widgets`. |
+
 ## Swipe comparison
 
-Enable the `swipe` widget in a presentation profile to show a **Swipe** button in the bottom-left corner next to the
+Enable the `swipe` widget in a presentation profile to show a **Compare** button in the bottom-left corner next to the
 2D/3D switcher. Readers can turn comparison on or off, drag the vertical divider (or move it with the arrow keys), and
 choose different basemaps, overlays, and feature layers for each side. Profiles can also start with swipe active—for
 example `config/profiles/swipe-mercator.json` compares terrain shading with the base map, and

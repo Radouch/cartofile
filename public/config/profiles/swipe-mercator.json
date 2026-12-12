@@ -4,6 +4,7 @@
   "id": "swipe-mercator",
   "locale": "en",
   "interactionMode": "cooperative",
+  "allowLayerReorder": false,
   "desktopLayerControl": "button",
   "projectionSwitcher": true,
   "initialView": {
@@ -24,7 +25,7 @@
       "enabled": true,
       "initiallyActive": true,
       "initialPosition": 50,
-      "allowLayerSelection": true,
+      "allowLayerSelection": false,
       "selectableLayers": { "basemaps": [], "overlays": ["terrain-hillshade"], "featureLayers": [] },
       "left": {
         "label": {

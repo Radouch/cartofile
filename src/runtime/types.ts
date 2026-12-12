@@ -138,6 +138,7 @@ export interface PresentationProfileV3 {
   clickTolerance?: number
   /** At or below this map width in CSS pixels, use compact layer controls and feature details. Defaults to 600. */
   compactBreakpoint?: number
+  allowLayerReorder?: boolean
   desktopLayerControl?: 'groups' | 'button'
   projectionSwitcher: boolean
   initialView: InitialView

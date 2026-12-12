@@ -6,8 +6,8 @@ import { useLocalization } from '../localization/locale'
 const props = defineProps<{
   modelValue: number
   disabled?: boolean
-  leftLabel: string
-  rightLabel: string
+  leftLabel?: string
+  rightLabel?: string
 }>()
 
 const emit = defineEmits<{
@@ -22,9 +22,9 @@ const valueText = computed(
   () =>
     localization.value.translate('swipe.valueText', {
       leftPercent: localization.value.formatPercent(props.modelValue / 100),
-      leftLabel: props.leftLabel,
+      leftLabel: props.leftLabel || localization.value.translate('swipe.left'),
       rightPercent: localization.value.formatPercent((100 - props.modelValue) / 100),
-      rightLabel: props.rightLabel,
+      rightLabel: props.rightLabel || localization.value.translate('swipe.right'),
     }),
 )
 
@@ -105,7 +105,7 @@ function clamp(value: number): number {
       'is-at-start': modelValue === 0,
       'is-at-end': modelValue === 100,
     }"
-    :style="{ left: `${modelValue}%` }"
+    :style="{ left: `${modelValue}%`, '--left-width': `${modelValue}cqw`, '--right-width': `${100 - modelValue}cqw` }"
     role="separator"
     :aria-label="localization.translate('swipe.divider')"
     aria-orientation="vertical"
@@ -125,5 +125,7 @@ function clamp(value: number): number {
       <span class="swipe-divider__arrow">&lsaquo;</span>
       <span class="swipe-divider__arrow">&rsaquo;</span>
     </span>
+    <span v-if="leftLabel" class="swipe-divider__side-label swipe-divider__side-label--left" aria-hidden="true">{{ leftLabel }}</span>
+    <span v-if="rightLabel" class="swipe-divider__side-label swipe-divider__side-label--right" aria-hidden="true">{{ rightLabel }}</span>
   </div>
 </template>

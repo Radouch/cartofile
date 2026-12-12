@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { CSSProperties } from 'vue'
 
 import type { MapStateStoreV2, ResolvedMapCompositionV2 } from '../configuration/resolveMapState'
@@ -7,14 +7,19 @@ import { useLocalization } from '../localization/locale'
 import MapControlIcon from './MapControlIcon.vue'
 import type { FeatureStyleV1, ResolvedFeatureLayerV2 } from '../types'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   featureLayers: readonly ResolvedFeatureLayerV2[]
   composition: ResolvedMapCompositionV2
   stateStore: MapStateStoreV2
   disabled?: boolean
-}>()
+  allowReorder?: boolean
+}>(), { allowReorder: true })
 
 const localization = useLocalization()
+const mode = ref<'layers' | 'legend' | 'reorder'>('layers')
+const legendOnly = computed(() => mode.value === 'legend')
+const reorderMode = computed(() => mode.value === 'reorder')
+const canReorder = computed(() => props.allowReorder && orderedLayers.value.length > 1)
 const orderedLayers = computed(() => {
   const layersById = new Map(props.featureLayers.map((layer) => [layer.id, layer]))
   return props.composition.mapState.featureOrder
@@ -22,6 +27,10 @@ const orderedLayers = computed(() => {
     .filter((layer): layer is ResolvedFeatureLayerV2 => layer !== undefined)
     .reverse()
 })
+
+const hasLegend = computed(() => orderedLayers.value.some(layer => layer.legend.length > 0))
+const visibleLayers = computed(() => orderedLayers.value.filter((layer) => isVisible(layer.id)))
+const legendLayers = computed(() => visibleLayers.value.filter((layer) => layer.legend.length > 0))
 
 function isVisible(layerId: string): boolean {
   return props.composition.mapState.featureIds.includes(layerId)
@@ -33,7 +42,7 @@ function setVisibility(layerId: string, event: Event): void {
 }
 
 function moveFeature(layerId: string, direction: 'up' | 'down'): void {
-  if (props.disabled) return
+  if (props.disabled || !props.allowReorder) return
   props.stateStore.moveFeature(layerId, direction)
 }
 
@@ -76,7 +85,12 @@ function ruleForEntry(layer: ResolvedFeatureLayerV2, ruleId: string): FeatureSty
   <details class="map-control map-control--features">
     <summary class="map-control__summary">
       <MapControlIcon name="features" />
-      <span>{{ localization.translate('feature.summary') }}</span>
+      <span>
+        {{ localization.translate(hasLegend ? 'feature.layersAndLegend' : 'feature.summary') }}
+        <small class="map-control__summary-context">
+          {{ localization.translate('layers.activeCount', { count: visibleLayers.length, total: orderedLayers.length }) }}
+        </small>
+      </span>
       <MapControlIcon name="chevron" class="map-control__chevron" />
     </summary>
     <div
@@ -84,16 +98,39 @@ function ruleForEntry(layer: ResolvedFeatureLayerV2, ruleId: string): FeatureSty
       role="group"
       :aria-label="localization.translate('feature.controls')"
     >
-      <p v-if="orderedLayers.length > 0" class="map-control__hint">
+      <div v-if="hasLegend || canReorder" class="map-control__modes">
+        <button
+          type="button"
+          class="map-control__icon-button map-control__mode"
+          v-if="hasLegend"
+          data-map-feature-legend
+          :aria-pressed="legendOnly"
+          @click="mode = legendOnly ? 'layers' : 'legend'"
+        >
+          {{ localization.translate('feature.legend') }}
+        </button>
+        <button
+          v-if="canReorder"
+          type="button"
+          class="map-control__icon-button map-control__mode"
+          data-map-feature-reorder
+          :aria-pressed="reorderMode"
+          :disabled="disabled"
+          @click="mode = reorderMode ? 'layers' : 'reorder'"
+        >
+          {{ localization.translate('layers.reorder') }}
+        </button>
+      </div>
+      <p v-if="canReorder && reorderMode" class="map-control__hint">
         {{ localization.translate('feature.orderHint') }}
       </p>
       <div
-        v-for="(layer, index) in orderedLayers"
+        v-for="(layer, index) in legendOnly ? legendLayers : orderedLayers"
         :key="layer.id"
         class="map-control__layer"
         :data-map-feature-row="layer.id"
       >
-        <div class="map-control__layer-heading">
+        <div v-if="!legendOnly" class="map-control__layer-heading">
           <label class="map-control__check map-control__layer-visibility">
             <input
               type="checkbox"
@@ -104,7 +141,7 @@ function ruleForEntry(layer: ResolvedFeatureLayerV2, ruleId: string): FeatureSty
             />
             <span>{{ layer.title }}</span>
           </label>
-          <div class="map-control__layer-order">
+          <div v-if="canReorder && reorderMode" class="map-control__layer-order">
             <button
               type="button"
               class="map-control__icon-button"
@@ -127,7 +164,8 @@ function ruleForEntry(layer: ResolvedFeatureLayerV2, ruleId: string): FeatureSty
             </button>
           </div>
         </div>
-        <div v-if="layer.legend.length" class="map-control__legend" role="group" :aria-label="localization.translate('feature.legend')">
+        <div v-else class="map-control__legend" role="group" :aria-label="layer.title">
+          <div class="map-control__legend-title">{{ layer.title }}</div>
           <div v-for="entry in layer.legend" :key="entry.id" class="map-control__legend-entry">
             <span
               class="map-control__legend-swatch"
@@ -143,7 +181,10 @@ function ruleForEntry(layer: ResolvedFeatureLayerV2, ruleId: string): FeatureSty
           </div>
         </div>
       </div>
-      <p v-if="orderedLayers.length === 0" class="map-control__empty">
+      <p v-if="legendOnly && legendLayers.length === 0" class="map-control__empty">
+        {{ localization.translate('feature.legendEmpty') }}
+      </p>
+      <p v-else-if="orderedLayers.length === 0" class="map-control__empty">
         {{ localization.translate('feature.empty') }}
       </p>
     </div>

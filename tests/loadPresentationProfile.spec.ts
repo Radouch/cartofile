@@ -92,6 +92,16 @@ describe('loadPresentationProfile', () => {
     }
   })
 
+  it('validates layer reordering and comparison caption options', async () => {
+    for (const allowLayerReorder of [true, false]) {
+      const profile = { ...validProfile, allowLayerReorder, widgets: { swipe: { enabled: true, left: { label: 'Before' } } } }
+      fetchMock.mockResolvedValueOnce(response(JSON.stringify(profile)))
+      await expect(loadPresentationProfile('/profile.json')).resolves.toEqual(profile)
+    }
+    fetchMock.mockResolvedValueOnce(response(JSON.stringify({ ...validProfile, allowLayerReorder: 'no' })))
+    await expect(loadPresentationProfile('/profile.json')).rejects.toMatchObject({ configurationPath: '/allowLayerReorder' })
+  })
+
   it('rejects invalid compact breakpoints at their configuration path', async () => {
     for (const compactBreakpoint of [0, -20, 600.5, '720']) {
       fetchMock.mockResolvedValueOnce(response(JSON.stringify({ ...validProfile, compactBreakpoint })))

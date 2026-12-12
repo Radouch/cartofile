@@ -142,11 +142,28 @@ describe('FeaturePopup', () => {
   it('keeps the original template visible on a wide map and switches based on its layout', async () => {
     const { root, compact } = await mountPopup(false)
     expect(root.querySelector('.map-feature-popup__toggle')).toBeNull()
-    expect(root.querySelector('h3')?.textContent).toBe('The wreck')
+    expect(root.querySelector('.map-feature-popup__title')?.textContent).toBe('The wreck')
+    expect(root.querySelector('h3')).toBeNull()
+    expect(root.querySelector('.map-feature-popup__header button[aria-label]')).not.toBeNull()
+    expect(root.querySelector('.map-feature-popup__body p')?.textContent).toBe('More information')
     expect(root.querySelector('img')).not.toBeNull()
     compact.value = true
     await nextTick()
     expect(root.querySelector('.map-feature-popup__toggle')).not.toBeNull()
     expect(root.querySelector('img')).toBeNull()
+  })
+
+  it('keeps the title and close control in the header and zoom action in the footer', async () => {
+    const { root, compact } = await mountPopup(false)
+    const title = root.querySelector('.map-feature-popup__title')!
+    const header = root.querySelector('.map-feature-popup__header')!
+    const footer = root.querySelector('.map-feature-popup__footer')!
+    expect(title.parentElement).toBe(header)
+    expect(header.querySelector('.map-feature-popup__close')?.getAttribute('aria-label')).toBeTruthy()
+    expect(footer.querySelector('.map-feature-popup__zoom')).not.toBeNull()
+    compact.value = true
+    await nextTick()
+    expect(root.querySelector('.map-feature-popup__title')?.textContent).toBe('The wreck')
+    expect(root.querySelector('h3')).toBeNull()
   })
 })
