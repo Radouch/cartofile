@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
+import { version } from '../package.json'
+
 import type { MapDefinitionV2, PresentationProfileV3 } from '@/runtime/types'
 
 const mapDefinition: MapDefinitionV2 = {
@@ -344,18 +346,18 @@ describe('createMap', () => {
     expect(mapContent(container).textContent).toContain('Standard provider')
   })
 
-  it('credits CartoFile before the layer providers in the attribution line', async () => {
+  it('shows the CartoFile package version before layer providers in the attribution line', async () => {
     const container = document.createElement('div')
     const map = createMap(container, validOptions)
 
     await expect(map.ready).resolves.toBeUndefined()
     const attribution = mapContent(container).querySelector('.map-presentation__attribution')
     const credit = attribution?.querySelector('a')
-    expect(credit?.textContent).toBe('CartoFile')
+    expect(credit?.textContent).toBe(`CartoFile ${version}`)
     expect(credit?.getAttribute('href')).toBe('https://github.com/Radouch/cartofile')
     expect(credit?.getAttribute('target')).toBe('_blank')
     expect(credit?.getAttribute('rel')).toBe('noopener noreferrer')
-    expect(attribution?.textContent?.trim()).toMatch(/^CartoFile · Standard provider/)
+    expect(attribution?.textContent?.trim().startsWith(`CartoFile ${version} · Standard provider`)).toBe(true)
   })
 
   it('credits CartoFile once in a swipe presentation', async () => {
@@ -367,7 +369,7 @@ describe('createMap', () => {
     const attributions = mapContent(container).querySelectorAll('.map-presentation__attribution')
     expect(attributions).toHaveLength(1)
     expect(attributions[0]?.querySelectorAll('a')).toHaveLength(1)
-    expect(attributions[0]?.textContent?.trim()).toMatch(/^CartoFile · /)
+    expect(attributions[0]?.textContent?.trim().startsWith(`CartoFile ${version} · `)).toBe(true)
   })
 
   it('passes the profile click tolerance to the map, and leaves the default when it is missing', async () => {
