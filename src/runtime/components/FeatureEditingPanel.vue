@@ -774,10 +774,10 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-function beginContextualUpdate(selection: FeatureSelectionV1) {
-  if (!props.contextual || open.value || busy.value) return
+function beginContextualUpdate(selection: FeatureSelectionV1, operation: 'update' | 'delete' = 'update') {
+  if (!props.contextual || open.value || busy.value || (operation === 'delete' && editor.intent !== 'local')) return
   selectFromMap(selection)
-  startEdit('update')
+  startEdit(operation)
   return revealContextualDraft()
 }
 
@@ -813,6 +813,7 @@ watch(draft, (current, previous) => {
   const saved = saving
   saving = false
   if (props.contextual) {
+    if (saved && changed?.status === 'applied' && changed.operation === 'delete') emit('clearSelection')
     selectedKey.value = ''
     open.value = false
     emit('visibility', false)
@@ -1522,6 +1523,9 @@ onBeforeUnmount(() => {
     </template>
     <div v-if="contextual && !open && notice" class="map-editing__toast map-editing__toast--proposal" role="status">
       <span>{{ noticeText }}</span>
+      <button v-if="canUndo" type="button" class="map-edit-button map-edit-button--toast" @click="editor.undo">
+        {{ t('editing.undo') }}
+      </button>
       <button
         type="button"
         class="map-edit-button map-edit-button--toast map-edit-button--icon"

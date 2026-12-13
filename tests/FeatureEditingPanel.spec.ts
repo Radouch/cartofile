@@ -20,16 +20,18 @@ const layer: ResolvedFeatureLayerV2 = {
   legend: [{ id: 'place-entry', ruleId: 'places', label: 'Place', localizedLabel: { en: 'Place' } }],
 }
 
-async function mountPanel(contextual = false) {
-  const submit = vi.fn(async (request: EditRequest): Promise<EditResult> => contextual ? ({
+async function mountPanel(contextual: boolean | 'local' = false) {
+  const proposal = contextual === true
+  const submit = vi.fn(async (request: EditRequest): Promise<EditResult> => proposal ? ({
     status: 'submitted', reference: 'test-reference',
   }) : ({
     status: 'applied', scope: 'local',
     feature: request.operation === 'delete' ? null
-      : request.operation === 'create' ? { ...request.after, id: 'new-place' } : request.after,
+      : request.operation === 'create' ? { ...request.after, id: request.after.id ?? 'new-place' } : request.after,
   }))
   const editor: FeatureEditor = await loadFeatureEditor([layer], {
-    intent: contextual ? 'proposal' : 'local',
+    intent: proposal ? 'proposal' : 'local',
+    contextual: !!contextual,
     loadSourceData: async () => ({
       type: 'FeatureCollection',
       features: [{
@@ -55,12 +57,13 @@ async function mountPanel(contextual = false) {
   const panel = ref<InstanceType<typeof FeatureEditingPanel>>()
   const onVisibility = vi.fn()
   const onContextualEnd = vi.fn()
+  const onClearSelection = vi.fn()
   const root = document.createElement('div')
   document.body.append(root)
   const app: App = createApp({
     render: () => h(FeatureEditingPanel, {
       ref: panel, editor, visibleLayers: [layer], selection: props.selection,
-      narrow: false, view, cameraVersion: 0, contextual, onVisibility, onContextualEnd,
+      narrow: false, view, cameraVersion: 0, contextual: editor.contextual, onVisibility, onContextualEnd, onClearSelection,
     }),
   })
   app.mount(root)
@@ -79,7 +82,7 @@ async function mountPanel(contextual = false) {
   const tab = (name: string) => [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
     .find((candidate) => candidate.textContent?.trim().startsWith(name))!
   const visiblePane = () => root.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')!
-  return { app, root, editor, view, panel, submit, settle, select, button, tab, visiblePane, onVisibility, onContextualEnd }
+  return { app, root, editor, view, panel, submit, settle, select, button, tab, visiblePane, onVisibility, onContextualEnd, onClearSelection }
 }
 
 describe('FeatureEditingPanel', () => {
@@ -116,6 +119,26 @@ describe('FeatureEditingPanel', () => {
     expect(onVisibility.mock.calls).toEqual([[true],[false]])
     expect(root.querySelector('.map-editing__bar')).toBeNull()
     expect(submit).not.toHaveBeenCalled()
+    app.unmount()
+  })
+
+  it('keeps delete and undo in contextual local editing without a global switch', async () => {
+    const { app, root, panel, editor, settle, select, button, submit, onClearSelection } = await mountPanel('local')
+    expect(editor.contextual).toBe(true)
+    const selection = await select()
+    expect(root.querySelector('.map-editing__toggle')).toBeNull()
+    expect(panel.value!.beginContextualUpdate(selection, 'delete')).toBe(true)
+    await settle()
+    expect(root.querySelector('.map-editing__card')?.textContent).toContain('The quiet museum')
+    button('Delete').click()
+    await settle()
+    expect(submit).toHaveBeenLastCalledWith(expect.objectContaining({ operation: 'delete' }), expect.anything())
+    expect(editor.targets.value).toHaveLength(0)
+    expect(onClearSelection).toHaveBeenCalledOnce()
+    button('Undo').click()
+    await settle()
+    expect(editor.targets.value[0]?.feature.id).toBe('museum')
+    expect(root.querySelector('.map-editing__toggle')).toBeNull()
     app.unmount()
   })
 

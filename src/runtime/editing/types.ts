@@ -71,7 +71,7 @@ export interface MountedEditingForm {
 
 export interface EditingIntegration {
   readonly intent: 'local' | 'proposal' | 'direct'
-  /** Opt into feature-popup and add-button entry points for authenticated direct editing. */
+  /** Opt into feature-popup and add-button entry points for direct or local editing. */
   readonly contextual?: boolean
   loadSourceData?(source: GeoJsonSourceV1, signal: AbortSignal): Promise<EditableCollection | undefined>
   initialProperties?(target: EditTarget & { readonly geometryType: FeatureGeometryClassV1 }): JsonObject

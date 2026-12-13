@@ -2590,6 +2590,11 @@ button:where(:enabled) {
   row-gap: 0.3rem;
 }
 
+/* Keep provider warnings clear of the contextual Add control, also when the toolbar wraps. */
+.map-presentation--proposals .map-presentation__warning {
+  bottom: 8rem;
+}
+
 .map-feature-popup__suggest {
   margin-inline-end: auto;
   padding: 0.35rem 0.45rem;

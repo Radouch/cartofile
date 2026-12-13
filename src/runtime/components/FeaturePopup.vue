@@ -13,6 +13,7 @@ const props = defineProps<{
   position: FeatureScreenPositionV1
   compact?: boolean
   editAction?: 'suggest' | 'edit'
+  canDelete?: boolean
   /** How many features the list this one was chosen from has; shows a way back to that list. */
   choiceCount?: number
 }>()
@@ -22,6 +23,7 @@ const emit = defineEmits<{
   zoom: []
   back: []
   editFeature: []
+  deleteFeature: []
 }>()
 
 const popupElement = ref<HTMLElement>()
@@ -247,6 +249,12 @@ watch(() => [props.compact, props.position], updatePlacement, { flush: 'post', d
             class="map-feature-popup__suggest"
             @click="emit('editFeature')"
           >{{ localization.translate(editAction === 'edit' ? 'editing.editFeature' : 'editing.suggestChange') }}</button>
+          <button
+            v-if="canDelete"
+            type="button"
+            class="map-feature-popup__zoom"
+            @click="emit('deleteFeature')"
+          >{{ localization.translate('editing.delete') }}</button>
           <button type="button" class="map-feature-popup__zoom" @click="emit('zoom')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
               <circle cx="10.5" cy="10.5" r="6.5" />

@@ -169,6 +169,7 @@ function addField(container: HTMLElement, labelText: string, value: string): HTM
 
 const fileIntegration: EditingIntegration = {
   intent: 'local',
+  contextual: true,
   async loadSourceData(source, signal) {
     if (!localCollection) {
       const response = await fetch(source.data, { signal })

@@ -421,6 +421,11 @@ function startContextualUpdate(): void {
   if (editingPanel.value?.beginContextualUpdate(selectedFeature.value)) editEntry = 'popup'
 }
 
+function startContextualDelete(): void {
+  if (props.editor?.intent !== 'local' || !canEditSelection.value || !selectedFeature.value) return
+  if (editingPanel.value?.beginContextualUpdate(selectedFeature.value, 'delete')) editEntry = 'popup'
+}
+
 function startContextualCreate(addition: FeatureEditor['additions'][number]): void {
   if (!canStartContextualEdit.value || !editingPanel.value?.beginContextualCreate(addition)) return
   editEntry = 'add'
@@ -676,7 +681,7 @@ onBeforeUnmount(() => {
         v-if="contextualEditor && editor && status === 'ready' && currentProjection === 'mercator'"
         ref="proposalAdd"
         :additions="editor.additions"
-        :direct="editor.intent === 'direct'"
+        :direct="editor.intent !== 'proposal'"
         :disabled="!canStartContextualEdit"
         @open="swipePanelOpen = false"
         @choose="startContextualCreate"
@@ -755,8 +760,10 @@ onBeforeUnmount(() => {
       :compact="compactPresentation"
       :position="selectedFeaturePosition"
       :choice-count="featureChoices?.length"
-      :edit-action="canEditSelection ? (editor?.intent === 'direct' ? 'edit' : 'suggest') : undefined"
+      :edit-action="canEditSelection ? (editor?.intent === 'proposal' ? 'suggest' : 'edit') : undefined"
+      :can-delete="canEditSelection && editor?.intent === 'local'"
       @edit-feature="startContextualUpdate"
+      @delete-feature="startContextualDelete"
       @close="closeFeaturePopup"
       @back="backToChoices"
       @zoom="zoomToSelectedFeature"

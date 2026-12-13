@@ -536,7 +536,7 @@ export async function loadFeatureEditor(
   }
 
   return {
-    intent: integration.intent, contextual: integration.intent === 'proposal' || (integration.intent === 'direct' && integration.contextual === true),
+    intent: integration.intent, contextual: integration.intent === 'proposal' || integration.contextual === true,
     mountForm: integration.mountForm?.bind(integration),
     layers: editableLayers, additions, targets, rendered, draft, longitude, latitude, picking, position, busy, failure,
     result, notice, changeCount, canUndo, symbol, detailsChanged,
