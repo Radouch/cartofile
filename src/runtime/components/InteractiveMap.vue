@@ -86,8 +86,8 @@ const measurementPanel = ref<InstanceType<typeof MeasurementPanel>>()
 const editingOpen = ref(false)
 const editingPanel = ref<InstanceType<typeof FeatureEditingPanel>>()
 const proposalAdd = ref<InstanceType<typeof ProposalAddControl>>()
-const contextualProposals = computed(() => props.editor?.intent === 'proposal')
-let proposalEntry: 'popup' | 'add' | undefined
+const contextualEditor = computed(() => props.editor?.contextual === true)
+let editEntry: 'popup' | 'add' | undefined
 const mapWidth = ref(0)
 const defaultCompactBreakpoint = 600
 // Keep the editor at the threshold used by its CSS. The profile only changes layers and details.
@@ -114,13 +114,13 @@ const dividerPosition = computed({
     if (swipeEnabled.value) props.stateStore.setSwipePosition(value)
   },
 })
-const canStartProposal = computed(() =>
-  contextualProposals.value && status.value === 'ready' && currentProjection.value === 'mercator' &&
+const canStartContextualEdit = computed(() =>
+  contextualEditor.value && status.value === 'ready' && currentProjection.value === 'mercator' &&
   !measuring.value && !editingOpen.value,
 )
-const canSuggestChange = computed(() => {
+const canEditSelection = computed(() => {
   const selection = selectedFeature.value
-  return canStartProposal.value && !!selection && !!props.editor && !!findEditTarget(props.editor.targets.value, selection)
+  return canStartContextualEdit.value && !!selection && !!props.editor && !!findEditTarget(props.editor.targets.value, selection)
 })
 const secondaryClip = computed(() => `inset(0 0 0 ${dividerPosition.value}%)`)
 const secondaryInteractive = computed(
@@ -146,7 +146,11 @@ const selectedPopup = computed<RenderedFeaturePopupV2 | undefined>(() => {
       ? (selectedPane.value === 'right' ? swipe.value.right.features : swipe.value.left.features)
       : props.composition.features
   const layer = paneFeatures.find((candidate) => candidate.id === selection.layerId)
-  return layer ? renderFeaturePopup(layer, selection, localization.value.requestedLocale) : undefined
+  // A MapLibre hit is a snapshot. An open popup must read the editor's
+  // current feature, including properties just confirmed by the server.
+  const current = props.editor && findEditTarget(props.editor.targets.value, selection)?.feature
+  const popupSelection = current ? { ...selection, properties: current.properties ?? {} } : selection
+  return layer ? renderFeaturePopup(layer, popupSelection, localization.value.requestedLocale) : undefined
 })
 
 // The editor reaches the map through these few calls only.
@@ -285,7 +289,7 @@ function initializeIfVisible(): void {
 }
 
 function restoreExtent() {
-  if (status.value !== 'ready' || (editingOpen.value && !contextualProposals.value)) return
+  if (status.value !== 'ready' || (editingOpen.value && !contextualEditor.value)) return
   if (!editingOpen.value) closeFeaturePopup(false)
   controller?.restoreExtent(props.homeView ?? props.initialView)
 }
@@ -313,7 +317,7 @@ function setProjection(projection: MapProjection): void {
 }
 
 function toggleSwipe(): void {
-  if (!swipeEnabled.value || status.value !== 'ready' || (contextualProposals.value && editingOpen.value)) return
+  if (!swipeEnabled.value || status.value !== 'ready' || (contextualEditor.value && editingOpen.value)) return
   if (!swipeActive.value) {
     props.stateStore.setSwipeActive(true)
     if (swipeAllowLayerSelection.value) {
@@ -412,20 +416,20 @@ function zoomToSelectedFeature(): void {
   controller?.zoomToFeature(selectedPane.value, selectedFeature.value)
 }
 
-function suggestChange(): void {
-  if (!canSuggestChange.value || !selectedFeature.value) return
-  if (editingPanel.value?.beginProposalUpdate(selectedFeature.value)) proposalEntry = 'popup'
+function startContextualUpdate(): void {
+  if (!canEditSelection.value || !selectedFeature.value) return
+  if (editingPanel.value?.beginContextualUpdate(selectedFeature.value)) editEntry = 'popup'
 }
 
-function suggestNewFeature(addition: FeatureEditor['additions'][number]): void {
-  if (!canStartProposal.value || !editingPanel.value?.beginProposalCreate(addition)) return
-  proposalEntry = 'add'
+function startContextualCreate(addition: FeatureEditor['additions'][number]): void {
+  if (!canStartContextualEdit.value || !editingPanel.value?.beginContextualCreate(addition)) return
+  editEntry = 'add'
   closeFeaturePopup(false)
 }
 
-function finishProposal(): void {
-  if (proposalEntry === 'add') void nextTick(() => proposalAdd.value?.focus())
-  proposalEntry = undefined
+function finishContextualEdit(): void {
+  if (editEntry === 'add') void nextTick(() => proposalAdd.value?.focus())
+  editEntry = undefined
 }
 
 watch([selectedFeature, selectedPane, editingOpen], ([selection, pane, editing]) => {
@@ -436,7 +440,7 @@ watch([selectedFeature, selectedPane, editingOpen], ([selection, pane, editing])
 watch(editingOpen, (open) => {
   // Keep the comparison visible. During a proposal both halves route clicks to the
   // primary viewport, and its settings panel must not cover the editing form.
-  if (open && contextualProposals.value) swipePanelOpen.value = false
+  if (open && contextualEditor.value) swipePanelOpen.value = false
   // The editor offers only the features it can edit, so a list from before is out of date.
   if (featureChoices.value && !selectedFeature.value) closeFeaturePopup(false)
   else featureChoices.value = undefined
@@ -584,8 +588,8 @@ onBeforeUnmount(() => {
     class="map-presentation"
     :class="{
       'map-presentation--layer-sheet': useLayerSheet,
-      'map-presentation--editor-control': !contextualProposals && (editingRequested || !!editor),
-      'map-presentation--proposals': contextualProposals,
+      'map-presentation--editor-control': !contextualEditor && (editingRequested || !!editor),
+      'map-presentation--proposals': contextualEditor,
       'map-presentation--single': !swipeActive,
       'map-presentation--swipe': swipeActive,
       'map-presentation--polar': showPolarNote,
@@ -642,11 +646,11 @@ onBeforeUnmount(() => {
     <MapNavigationControls
       ref="navigationControls"
       :target="presentation"
-      :home-enabled="contextualProposals || !editingOpen"
-      :tools-disabled="contextualProposals && editingOpen"
+      :home-enabled="contextualEditor || !editingOpen"
+      :tools-disabled="contextualEditor && editingOpen"
       @home="restoreExtent"
       :status="status"
-      :projection-switcher="projectionSwitcher && (contextualProposals || !editingOpen)"
+      :projection-switcher="projectionSwitcher && (contextualEditor || !editingOpen)"
       :projection="currentProjection"
       :swipe-enabled="swipeEnabled"
       :swipe-active="swipeActive"
@@ -659,7 +663,7 @@ onBeforeUnmount(() => {
       @toggle-swipe="toggleSwipe"
     >
       <MeasurementPanel
-        v-if="measurement && status === 'ready' && (contextualProposals || !editingOpen)"
+        v-if="measurement && status === 'ready' && (contextualEditor || !editingOpen)"
         :disabled="editingOpen"
         ref="measurementPanel"
         :tools="typeof measurement === 'object' ? measurement.tools : undefined"
@@ -669,12 +673,13 @@ onBeforeUnmount(() => {
         @go="controller?.showPoint($event, true)"
       />
       <ProposalAddControl
-        v-if="contextualProposals && editor && status === 'ready' && currentProjection === 'mercator'"
+        v-if="contextualEditor && editor && status === 'ready' && currentProjection === 'mercator'"
         ref="proposalAdd"
         :additions="editor.additions"
-        :disabled="!canStartProposal"
+        :direct="editor.intent === 'direct'"
+        :disabled="!canStartContextualEdit"
         @open="swipePanelOpen = false"
-        @choose="suggestNewFeature"
+        @choose="startContextualCreate"
       />
     </MapNavigationControls>
 
@@ -697,16 +702,16 @@ onBeforeUnmount(() => {
       :editor="editor"
       :visible-layers="visibleFeatureLayers"
       :selection="selectedFeature"
-      :contextual="contextualProposals"
+      :contextual="contextualEditor"
       :narrow="narrow"
       :view="editingView"
       :camera-version="cameraVersion"
       @visibility="editingOpen = $event"
       @clear-selection="closeFeaturePopup(false)"
-      @contextual-end="finishProposal"
+      @contextual-end="finishContextualEdit"
     />
     <p
-      v-else-if="status === 'ready' && editingRequested && !contextualProposals"
+      v-else-if="status === 'ready' && editingRequested && !contextualEditor"
       class="map-editing__unavailable"
       role="status"
     >
@@ -750,8 +755,8 @@ onBeforeUnmount(() => {
       :compact="compactPresentation"
       :position="selectedFeaturePosition"
       :choice-count="featureChoices?.length"
-      :can-suggest-change="canSuggestChange"
-      @suggest-change="suggestChange"
+      :edit-action="canEditSelection ? (editor?.intent === 'direct' ? 'edit' : 'suggest') : undefined"
+      @edit-feature="startContextualUpdate"
       @close="closeFeaturePopup"
       @back="backToChoices"
       @zoom="zoomToSelectedFeature"

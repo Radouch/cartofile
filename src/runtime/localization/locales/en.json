@@ -60,6 +60,8 @@
     "feature.choicesAnnounced": "{count} features are here. Choose one from the list.",
     "feature.closeChoices": "Close the list",
     "feature.backToChoices": "Back to the list ({count})",
+    "editing.addFeature": "Add a new feature",
+    "editing.editFeature": "Edit feature",
     "editing.suggestAdd": "Suggest a new feature",
     "editing.suggestChange": "Suggest a change",
     "editing.proposalOnly": "This submits a suggestion without changing the map.",

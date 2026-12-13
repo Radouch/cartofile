@@ -60,6 +60,8 @@
     "feature.choicesAnnounced": "Na tomto místě je více prvků ({count}). Vyberte jeden ze seznamu.",
     "feature.closeChoices": "Zavřít seznam",
     "feature.backToChoices": "Zpět na seznam ({count})",
+    "editing.addFeature": "Přidat nový prvek",
+    "editing.editFeature": "Upravit prvek",
     "editing.suggestAdd": "Navrhnout nový prvek",
     "editing.suggestChange": "Navrhnout úpravu",
     "editing.proposalOnly": "Odešle se jen návrh. Mapa se nezmění.",

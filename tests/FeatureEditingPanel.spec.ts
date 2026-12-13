@@ -87,8 +87,8 @@ describe('FeatureEditingPanel', () => {
     const { app, root, panel, editor, settle, select, button, submit, onVisibility, onContextualEnd } = await mountPanel(true)
     const selection = await select()
     expect(root.querySelector('.map-editing__toggle')).toBeNull()
-    expect(panel.value!.beginProposalUpdate({ ...selection, featureId: 'missing' })).toBeUndefined()
-    expect(panel.value!.beginProposalUpdate({ ...selection, featureId: 'museum', linkId: 'museum' })).toBe(true)
+    expect(panel.value!.beginContextualUpdate({ ...selection, featureId: 'missing' })).toBeUndefined()
+    expect(panel.value!.beginContextualUpdate({ ...selection, featureId: 'museum', linkId: 'museum' })).toBe(true)
     await settle()
     expect(root.querySelector('.map-editing__bar')).toBeNull()
     expect(button('Submit proposal')).toBeDefined()
@@ -108,7 +108,7 @@ describe('FeatureEditingPanel', () => {
 
   it('allows cancelling contextual placement without submitting or entering browse mode', async () => {
     const { app, root, panel, editor, settle, button, submit, onVisibility } = await mountPanel(true)
-    expect(panel.value!.beginProposalCreate(editor.additions[0]!)).toBe(true)
+    expect(panel.value!.beginContextualCreate(editor.additions[0]!)).toBe(true)
     await settle()
     expect(root.querySelector('.map-editing__bar')).not.toBeNull()
     button('Cancel').click()

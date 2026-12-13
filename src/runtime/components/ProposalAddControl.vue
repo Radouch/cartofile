@@ -5,9 +5,10 @@ import { useLocalization } from '../localization/locale'
 import MapControlIcon from './MapControlIcon.vue'
 
 type Addition = FeatureEditor['additions'][number]
-const props = defineProps<{ additions: readonly Addition[]; disabled?: boolean }>()
+const props = defineProps<{ additions: readonly Addition[]; disabled?: boolean; direct?: boolean }>()
 const emit = defineEmits<{ choose: [Addition]; open: [] }>()
 const localization = useLocalization()
+const label = computed(() => localization.value.translate(props.direct ? 'editing.addFeature' : 'editing.suggestAdd'))
 const menuId = useId()
 const menu = ref<HTMLElement>()
 const trigger = ref<HTMLButtonElement>()
@@ -70,10 +71,10 @@ defineExpose({ focus })
       @click="toggle"
     >
       <MapControlIcon name="plus" class="map-swipe-toggle__icon" />
-      {{ localization.translate('editing.suggestAdd') }}
+      {{ label }}
     </button>
     <ul v-if="open" :id="menuId" ref="menu" class="map-proposal-add__choices"
-      :aria-label="localization.translate('editing.suggestAdd')">
+      :aria-label="label">
       <li v-for="group in groups" :key="group.layer.id" class="map-proposal-add__group">
         <div class="map-proposal-add__layer">{{ group.layer.title }}</div>
         <div class="map-proposal-add__kinds" role="group" :aria-label="group.layer.title">

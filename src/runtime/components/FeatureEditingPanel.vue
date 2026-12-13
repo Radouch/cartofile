@@ -774,20 +774,20 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-function beginProposalUpdate(selection: FeatureSelectionV1) {
+function beginContextualUpdate(selection: FeatureSelectionV1) {
   if (!props.contextual || open.value || busy.value) return
   selectFromMap(selection)
   startEdit('update')
-  return revealProposalDraft()
+  return revealContextualDraft()
 }
 
-function beginProposalCreate(addition: Addition) {
+function beginContextualCreate(addition: Addition) {
   if (!props.contextual || open.value || busy.value) return
   startAdd(addition)
-  return revealProposalDraft()
+  return revealContextualDraft()
 }
 
-function revealProposalDraft() {
+function revealContextualDraft() {
   if (!draft.value) return
   open.value = true
   emit('visibility', true)
@@ -795,7 +795,7 @@ function revealProposalDraft() {
   return true
 }
 
-defineExpose({ handleMapPoint, handleShapeChange, beginProposalUpdate, beginProposalCreate })
+defineExpose({ handleMapPoint, handleShapeChange, beginContextualUpdate, beginContextualCreate })
 
 watch(() => props.selection, (selection) => {
   if (open.value) selectFromMap(selection)
@@ -1491,7 +1491,7 @@ onBeforeUnmount(() => {
           >{{ saveText }}</button>
           <button type="button" class="map-edit-button" :disabled="busy" @click="cancelDraft">{{ t('editing.cancel') }}</button>
           <span v-if="editor.intent === 'local'" class="map-editing__muted map-editing__note">{{ t('editing.savedLocallyNote') }}</span>
-          <span v-else-if="contextual" class="map-editing__muted map-editing__note">{{ t('editing.proposalOnly') }}</span>
+          <span v-else-if="editor.intent === 'proposal'" class="map-editing__muted map-editing__note">{{ t('editing.proposalOnly') }}</span>
         </footer>
       </aside>
 

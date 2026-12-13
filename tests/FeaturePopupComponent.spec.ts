@@ -12,7 +12,7 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-async function mountPopup(isCompact: boolean, canSuggestChange = false) {
+async function mountPopup(isCompact: boolean, editAction?: 'suggest' | 'edit') {
   const title = 'The wreck'
   const popup = ref<RenderedFeaturePopupV2>({
     title,
@@ -32,7 +32,7 @@ async function mountPopup(isCompact: boolean, canSuggestChange = false) {
   document.body.append(root)
   app = createApp({
     render: () => h(FeaturePopup, { popup: popup.value, compact: compact.value, position: position.value,
-      choiceCount: 2, onClose, onBack, onZoom, canSuggestChange, onSuggestChange }),
+      choiceCount: 2, onClose, onBack, onZoom, editAction, onEditFeature: onSuggestChange }),
   })
   app.mount(root)
   await nextTick()
@@ -41,12 +41,20 @@ async function mountPopup(isCompact: boolean, canSuggestChange = false) {
 
 describe('FeaturePopup', () => {
   it('offers the contextual suggestion in expanded details only when allowed', async () => {
-    const { root, onSuggestChange } = await mountPopup(true, true)
+    const { root, onSuggestChange } = await mountPopup(true, 'suggest')
     expect(root.querySelector('.map-feature-popup__suggest')).toBeNull()
     root.querySelector<HTMLButtonElement>('.map-feature-popup__toggle')!.click()
     await nextTick()
     const action = root.querySelector<HTMLButtonElement>('.map-feature-popup__suggest')!
     expect(action.textContent?.trim()).toBe('Suggest a change')
+    action.click()
+    expect(onSuggestChange).toHaveBeenCalledOnce()
+  })
+
+  it('labels direct editing differently from submitting a proposal', async () => {
+    const { root, onSuggestChange } = await mountPopup(false, 'edit')
+    const action = root.querySelector<HTMLButtonElement>('.map-feature-popup__suggest')!
+    expect(action.textContent?.trim()).toBe('Edit feature')
     action.click()
     expect(onSuggestChange).toHaveBeenCalledOnce()
   })
