@@ -28,8 +28,11 @@
 
 .editing-demo__toolbar select {
   width: auto;
+  max-width: 100%;
 }
 
+.editing-demo__back,
+.editing-demo__intro,
 .editing-demo__message {
   margin: 0;
   color: #34463d;

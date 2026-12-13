@@ -6,7 +6,8 @@ whole page or sit inside an article, a museum website or another application.
 
 **[See the example map](https://radouch.github.io/cartofile/)**: capitals, geographic lines and large lakes of the
 whole world, made with [Natural Earth](https://www.naturalearthdata.com/) data. There is also an
-[embedding example](https://radouch.github.io/cartofile/embedded.html) with two maps inside an ordinary page.
+[embedding example](https://radouch.github.io/cartofile/embedded.html) and an
+[editing demo](https://radouch.github.io/cartofile/editing.html) that keeps changes in your browser.
 
 [![CartoFile Swipe comparison of the Great Lakes: OpenStreetMap on the left, NASA Blue Marble imagery on the right, and the same thematic layers on both sides.](docs/images/cartofile-swipe.jpg)](https://radouch.github.io/cartofile/)
 
@@ -48,8 +49,8 @@ CartoFile is young. Please check that these limits suit you before you build on 
 - **Embedded styles are isolated.** CartoFile uses Shadow DOM and does not load a global Bootstrap stylesheet.
   Use the [documented theme variables or a map-only stylesheet](docs/usage.md#style-an-embedded-map)
   to customize one map without affecting the page or other maps.
-- **Feature editing is experimental.** The code contains a foundation for editing points, lines and areas, but it
-  is not part of the release package. See [the editing prototype](docs/feature-editing-prototype.md).
+- **Feature editing is experimental.** Try editing points, lines and areas in the demo; no change is published.
+  See [the editing guide](docs/feature-editing-prototype.md) for limitations and how to integrate your own storage.
 - **Tile providers have their own terms.** The example uses public services such as the OpenStreetMap tile servers,
   which allow only light use. For a busy site, choose a provider whose terms fit your traffic.
 

@@ -13,6 +13,7 @@ import {
   type MapInstance,
 } from '../runtime/createMap'
 import { applyFeatureChange, readFeatureCollection } from '../runtime/editing/featureData'
+import { clearDemoSnapshot, readDemoSnapshot, storeDemoSnapshot } from './editingDemoStorage'
 
 const mapContainer = document.querySelector<HTMLElement>('#editing-map')!
 const workflow = document.querySelector<HTMLSelectElement>('#editing-workflow')!
@@ -20,32 +21,65 @@ if (new URLSearchParams(location.search).get('workflow') === 'proposal') workflo
 const openFile = document.querySelector<HTMLButtonElement>('#open-geojson')!
 const fileInput = document.querySelector<HTMLInputElement>('#geojson-file')!
 const downloadFile = document.querySelector<HTMLButtonElement>('#download-geojson')!
+const resetMap = document.querySelector<HTMLButtonElement>('#reset-geojson')!
 const hostMessage = document.querySelector<HTMLParagraphElement>('#host-message')!
 
 let map: MapInstance | undefined
 let localCollection: EditableCollection | undefined
-let localHasChanges = false
+let needsExport = false
+let hasSavedCopy = false
+let hasCustomData = false
+let restoreFailed = false
 let editing = false
 let openingFile = false
 let localFilename = 'world-edited.geojson'
 const proposals = new Map<string, EditRequest>()
+
+try {
+  const stored = readDemoSnapshot(window.localStorage)
+  if (stored) {
+    localCollection = stored.collection
+    localFilename = stored.filename
+    hasSavedCopy = hasCustomData = true
+  }
+} catch {
+  restoreFailed = true
+}
+
+function saveWorkingCopy() {
+  if (!localCollection) return
+  hasCustomData = true
+  try {
+    storeDemoSnapshot(window.localStorage, { collection: localCollection, filename: localFilename })
+    hasSavedCopy = true
+    needsExport = restoreFailed = false
+  } catch {
+    needsExport = true
+    hasSavedCopy = false
+  }
+}
 /** The category a new feature starts with, so it shows in the sample layer for its kind. */
 const sampleCategory = { Point: 'city', LineString: 'circle-of-latitude', Polygon: 'lake' } as const
 
 function updateToolbar() {
   const isLocal = workflow.value === 'local'
   workflow.disabled = editing || openingFile
-  openFile.hidden = downloadFile.hidden = !isLocal
+  openFile.hidden = downloadFile.hidden = resetMap.hidden = !isLocal
   openFile.disabled = editing || openingFile
   downloadFile.disabled = editing || openingFile || !localCollection
+  resetMap.disabled = editing || openingFile || (!hasCustomData && !restoreFailed)
 }
 
 function showWorkflowMessage() {
   hostMessage.textContent = workflow.value === 'proposal'
     ? 'Demo inbox for this session. No messages are sent. Proposals received: ' + proposals.size + '.'
-    : localHasChanges
-      ? 'Unexported changes. Download GeoJSON to keep a copy.'
-      : 'Changes stay in your browser until you download the GeoJSON.'
+    : needsExport
+      ? 'Browser storage is unavailable or full. Download GeoJSON before leaving.'
+      : hasSavedCopy
+        ? 'Saved in this browser. Nothing was published.'
+        : restoreFailed
+          ? 'Could not restore a saved copy. Showing the example map.'
+          : 'Saved edits stay in this browser, even after reloading.'
 }
 
 function mountSampleForm(container: HTMLElement, binding: EditingFormBinding, proposal: boolean) {
@@ -153,7 +187,7 @@ const fileIntegration: EditingIntegration = {
       ? { ...request.after, id: request.after.id ?? 'feature-' + request.requestId }
       : request.after
     localCollection = applyFeatureChange(localCollection, request, feature)
-    localHasChanges = true
+    saveWorkingCopy()
     showWorkflowMessage()
     return { status: 'applied', scope: 'local', feature }
   },
@@ -183,7 +217,12 @@ function showMap() {
   map = instance
   instance.editing?.subscribe((event) => {
     if (event.type === 'started') editing = true
-    if (event.type === 'finished') editing = false
+    if (event.type === 'finished') {
+      editing = false
+      if (event.result.status === 'applied' && event.result.scope === 'local' && hasSavedCopy) {
+        instance.editing?.markChangesSaved()
+      }
+    }
     updateToolbar()
   })
   void instance.ready.then(() => {
@@ -205,7 +244,7 @@ fileInput.addEventListener('change', async () => {
   const file = fileInput.files?.[0]
   if (!file) return
   // Keep the current working copy available for download before switching files.
-  if (localHasChanges) {
+  if (needsExport) {
     hostMessage.textContent = 'Download the current GeoJSON before opening another file.'
     fileInput.value = ''
     return
@@ -215,8 +254,8 @@ fileInput.addEventListener('change', async () => {
   try {
     localCollection = readFeatureCollection(JSON.parse(await file.text()))
     localFilename = file.name.replace(/\.(geojson|json)$/i, '') + '.geojson'
+    saveWorkingCopy()
     showMap()
-    hostMessage.textContent = 'Opened ' + file.name + '.'
   } catch (error) {
     hostMessage.textContent = 'Could not open GeoJSON. ' + String(error)
   } finally {
@@ -235,16 +274,33 @@ downloadFile.addEventListener('click', () => {
   link.download = localFilename
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-  localHasChanges = false
+  needsExport = false
   map?.editing?.markChangesSaved()
   hostMessage.textContent = 'GeoJSON download requested.'
 })
 
+resetMap.addEventListener('click', () => {
+  if (!window.confirm('Replace this browser’s working copy with the original example map?')) return
+  try {
+    clearDemoSnapshot(window.localStorage)
+  } catch {
+    if (hasSavedCopy || restoreFailed) {
+      hostMessage.textContent = 'Could not clear the saved map in this browser.'
+      return
+    }
+  }
+  localCollection = undefined
+  localFilename = 'world-edited.geojson'
+  needsExport = hasSavedCopy = hasCustomData = restoreFailed = false
+  showMap()
+  hostMessage.textContent = 'Restored the original example map.'
+})
+
 window.addEventListener('beforeunload', (event) => {
-  if (!localHasChanges) return
+  if (!needsExport) return
   event.preventDefault()
   event.returnValue = ''
 })
-window.addEventListener('pagehide', () => map?.dispose(), { once: true })
+window.addEventListener('pagehide', (event) => { if (!event.persisted) map?.dispose() })
 if (import.meta.hot) import.meta.hot.dispose(() => map?.dispose())
 showMap()

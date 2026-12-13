@@ -1,6 +1,6 @@
 # Feature editing prototype
 
-Feature editing is an experimental foundation. It is not part of the release package or the GitHub Pages example. To try it, run `npm ci` and `npm run dev`, then open `/editing.html`. The page edits the world example data in your browser only.
+Feature editing is experimental. Open the [editing demo](https://radouch.github.io/cartofile/editing.html), or serve the release and open `editing.html`. It edits a working copy of the world example data in your browser only.
 
 Use **Edit local GeoJSON** and press **Edit features**. A bar at the top of the map shows that edit mode is on. Points (cities), lines (the geographic lines) and areas (the lakes) can all be edited the same way.
 
@@ -22,11 +22,11 @@ Use **Edit local GeoJSON** and press **Edit features**. A bar at the top of the 
 - On phones the Geometry tab offers bigger handles, and **Move under the cross** moves the selected vertex by moving the map under a fixed cross. Drawing uses the cross as well: move the map and tap **Add point** for each vertex, then **Finish**.
 - Multi-part lines and areas and areas with holes keep their geometry. Their details can be edited and the card says why the geometry can't.
 
-After **Save** the feature stays selected and its card comes back, so you can go on with **Edit details** or **Move**. The card says what was saved and, in the local workflow, offers **Undo** for the last change. Cancelling a later edit keeps that Undo. After a delete, a message on the map confirms it instead. The bar counts the features changed since the last **Download GeoJSON**. A feature saved several times counts once. Changes that were published or sent as proposals are not undone by the map. **Open GeoJSON** loads an exported file back into the editor. The example uses the world feature definition, so it displays the categories defined in that configuration.
+After **Save** the feature stays selected and its card comes back, so you can go on with **Edit details** or **Move**. The card says what was saved and, in the local workflow, offers **Undo** for the last change. Cancelling a later edit keeps that Undo. After a delete, a message on the map confirms it instead. If the working copy cannot be saved to browser storage, the bar counts features waiting for export. A feature saved several times counts once. Changes that were published or sent as proposals are not undone by the map. **Open GeoJSON** loads an exported file back into the editor. The example uses the world feature definition, so it displays the categories defined in that configuration.
 
 Switch to **Try a proposal**. Select a feature on the map and choose **Suggest a change** in its details, or choose **Suggest a new feature** in the bottom-left toolbar. Proposal mode has no separate global editing switch. **Submit proposal** puts the request in a demo inbox for the browser session and leaves the displayed data unchanged. A reviewer note goes in request metadata. The example confirms that the proposal was sent and keeps proposals in memory.
 
-The local workflow keeps accepted edits in memory until export. Uploading an exported file to a web server is a separate publishing step. The file adapter displays the export status outside the map. On narrow maps the editor uses bottom sheets with Save and Cancel always visible, and keeps the edited point in view above them.
+The local workflow stores the working copy in this browser profile, not on GitHub or on a server. Reloading the page in the same profile restores it; another browser or profile starts with the example data. **Restore example map** clears only the demo working copy. Use **Download GeoJSON** for a backup, to move the data to another browser, or when storage is disabled or full. Clearing browser data or ending a private browsing session can discard the working copy. Uploading an exported file to a web server is a separate publishing step. On narrow maps the editor uses bottom sheets with Save and Cancel always visible, and keeps the edited point in view above them.
 
 ## Integration
 

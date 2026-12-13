@@ -20,11 +20,11 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // editing.html is an experimental demo that runs only with `npm run dev`.
       input: {
         [embedEntry]: fileURLToPath(new URL('./src/cartofile.ts', import.meta.url)),
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
         embedded: fileURLToPath(new URL('./embedded.html', import.meta.url)),
+        editing: fileURLToPath(new URL('./editing.html', import.meta.url)),
       },
       output: {
         entryFileNames: (chunk) =>

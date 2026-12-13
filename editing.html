@@ -4,12 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Feature editing (experimental) · CartoFile</title>
+    <meta name="description" content="Try editing the CartoFile world map. Changes stay in your browser." />
+    <title>Try editing · CartoFile</title>
   </head>
   <body>
     <main class="editing-demo">
       <header class="editing-demo__header">
-        <h1>Feature editing</h1>
+        <p class="editing-demo__back"><a href="./">CartoFile example map</a></p>
+        <h1>Try editing the map</h1>
+        <p class="editing-demo__intro">Edit the sample map, or open your own GeoJSON. Your changes stay in this browser.</p>
         <div class="editing-demo__toolbar">
           <label for="editing-workflow">Workflow</label>
           <select id="editing-workflow" class="form-select form-select-sm">
@@ -20,6 +23,9 @@
           <input type="file" id="geojson-file" accept=".geojson,.json,application/geo+json,application/json" hidden />
           <button type="button" id="download-geojson" class="btn btn-sm btn-outline-secondary" disabled>
             Download GeoJSON
+          </button>
+          <button type="button" id="reset-geojson" class="btn btn-sm btn-outline-secondary" disabled>
+            Restore example map
           </button>
         </div>
         <p id="host-message" class="editing-demo__message" role="status" aria-live="polite"></p>
