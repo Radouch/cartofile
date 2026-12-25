@@ -304,7 +304,9 @@ function initializeIfVisible(): void {
 function setMeasuring(active: boolean) {
   measuring.value = active
   controller?.setPlacing(active)
-  if (active) closeFeaturePopup(false)
+  if (!active) return
+  closeFeaturePopup(false)
+  swipePanelOpen.value = false
 }
 
 function restoreExtent() {
@@ -691,11 +693,13 @@ onBeforeUnmount(() => {
       <MeasurementPanel
         v-if="measurement && status === 'ready' && (contextualEditor || !editingOpen)"
         :disabled="editingOpen"
+        :covered="swipePanelOpen"
         ref="measurementPanel"
         :tools="typeof measurement === 'object' ? measurement.tools : undefined"
         :get-center="editingView.getCenter"
         :project="editingView.project"
         @active="setMeasuring"
+        @uncover="swipePanelOpen = false"
         @draw="controller?.setMeasurement($event)"
         @go="controller?.showPoint($event, true)"
       />

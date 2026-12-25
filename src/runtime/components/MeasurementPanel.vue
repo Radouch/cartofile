@@ -14,9 +14,11 @@ const props = defineProps<{
   project?: (coordinates: Coordinates) => FeatureScreenPositionV1 | undefined
   tools?: readonly Mode[]
   disabled?: boolean
+  /** Hides the panel under another one. The measurement goes on. */
+  covered?: boolean
 }>()
 const modes = computed<readonly Mode[]>(() => props.tools ?? ['position', 'distance', 'area'])
-const emit = defineEmits<{ active: [boolean]; draw: [MeasurementVisuals | undefined]; go: [Coordinates] }>()
+const emit = defineEmits<{ active: [boolean]; draw: [MeasurementVisuals | undefined]; go: [Coordinates]; uncover: [] }>()
 const locale = useLocalization()
 const t = computed(() => locale.value.translate)
 const mode = ref<Mode>(modes.value[0]!)
@@ -108,6 +110,10 @@ function changeMode(next: Mode) {
   clear()
 }
 function toggle() {
+  if (open.value && props.covered) {
+    emit('uncover')
+    return
+  }
   open.value = !open.value
   emit('active', open.value)
   clear()
@@ -194,7 +200,7 @@ defineExpose({ addPoint, handleMapPoint, setPointer, finish })
     :class="{ 'is-active': open }"
     type="button"
     :disabled="disabled"
-    :aria-expanded="open"
+    :aria-expanded="open && !covered"
     :aria-controls="panelId"
     @click="toggle"
   >
@@ -204,7 +210,7 @@ defineExpose({ addPoint, handleMapPoint, setPointer, finish })
     <span>{{ t('measure.title') }}</span>
   </button>
 
-  <section v-if="open" :id="panelId" class="map-measure" :aria-labelledby="panelId + '-title'" @keydown.esc.stop="toggle">
+  <section v-if="open && !covered" :id="panelId" class="map-measure" :aria-labelledby="panelId + '-title'" @keydown.esc.stop="toggle">
     <header class="map-swipe-panel__header">
       <h2 :id="panelId + '-title'" class="map-swipe-panel__title">{{ t('measure.title') }}</h2>
       <button class="map-swipe-panel__close map-measure__close" type="button" :aria-label="t('measure.close')" @click="toggle">
