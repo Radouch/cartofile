@@ -120,6 +120,14 @@ describe('safe feature popup template rendering', () => {
     })
   })
 
+  it('renders every item of a long list', () => {
+    const links = Array.from({ length: 150 }, (_, index) => ({ url: `https://example.test/${index}` }))
+    const long = { ...selection, properties: { ...selection.properties, links: { cs: links } } }
+    const rendered = renderFeaturePopup(layer, long, 'cs').nodes.filter((node) => node.type === 'link')
+    expect(rendered).toHaveLength(150)
+    expect(rendered.at(-1)).toMatchObject({ href: 'https://example.test/149' })
+  })
+
   it('omits nodes with missing values', () => {
     const withoutOptionalContent = {
       ...selection,

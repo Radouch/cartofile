@@ -65,6 +65,8 @@ function styleForRule(style: FeatureStyleV1): CSSProperties {
       }
     case 'line':
       return {
+        // Without a height the border is the whole sample, so the row centers the line itself.
+        height: 0,
         borderTop: `${style.width}px ${style.dashArray ? 'dashed' : 'solid'} ${style.color}`,
       }
     case 'fill':

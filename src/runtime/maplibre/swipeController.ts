@@ -33,6 +33,7 @@ export interface SwipeControllerCallbacks {
   ): void
   onFeatureClear?(): void
   onFeaturePosition?(pane: 'left' | 'right', position: FeatureScreenPositionV1): void
+  onFeatureResolve?(pane: 'left' | 'right', selection: FeatureSelectionV1, resolved: FeatureSelectionV1): void
   onMapPoint?(coordinates: Coordinates): boolean
   onEditMove?(coordinates: Coordinates): void
   onShapeChange?(vertices: Coordinates[], final: boolean): void
@@ -175,6 +176,9 @@ export function createSwipeController({
     onFeaturePosition(position) {
       callbacks.onFeaturePosition?.('left', position)
     },
+    onFeatureResolve(selection, resolved) {
+      callbacks.onFeatureResolve?.('left', selection, resolved)
+    },
     ...(callbacks.onMapPoint ? { onMapPoint: callbacks.onMapPoint } : {}),
     ...(callbacks.onEditMove ? { onEditMove: callbacks.onEditMove } : {}),
     ...(callbacks.onShapeChange ? { onShapeChange: callbacks.onShapeChange } : {}),
@@ -205,6 +209,9 @@ export function createSwipeController({
     onFeatureClear: callbacks.onFeatureClear,
     onFeaturePosition(position) {
       callbacks.onFeaturePosition?.('right', position)
+    },
+    onFeatureResolve(selection, resolved) {
+      callbacks.onFeatureResolve?.('right', selection, resolved)
     },
   }
 

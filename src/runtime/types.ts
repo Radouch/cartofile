@@ -367,6 +367,8 @@ export interface FeatureSelectionV1 {
   readonly linkId?: string
   readonly properties: Readonly<Record<string, unknown>>
   readonly geometry: unknown
+  /** True once the geometry and linkId were read from the source data instead of a map tile. */
+  readonly fromSource?: boolean
   readonly anchor: readonly [longitude: number, latitude: number]
 }
 

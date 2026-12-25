@@ -50,6 +50,20 @@ describe('checked-in v2 configuration', () => {
     expect(publishedFeatureSchema).toEqual(featureDefinitionSchema)
   })
 
+  it('keeps the files of the example out of the application assets', async () => {
+    // Vite copies public/ next to the built application, whose own files go to assets/.
+    const published = await readdir(fileURLToPath(new URL('../public/', import.meta.url)), { recursive: true })
+    expect(published.filter((file) => /^assets[\\/].*\./.test(file))).toEqual([])
+    const definition = await readJson(featureDefinitionPath) as FeatureDefinitionV2
+    const images = definition.layers.flatMap(({ styles }) => styles)
+      .flatMap(({ style }) => style.type === 'icon' ? [style.image] : [])
+    expect(images.length).toBeGreaterThan(0)
+    for (const image of images) {
+      const file = new URL(image, new URL('../public/config/features/feature-definition.json', import.meta.url))
+      expect(await readFile(fileURLToPath(file), 'utf8')).toContain('<svg')
+    }
+  })
+
   it('validates every checked-in profile', async () => {
     const validate = new Ajv({ allErrors: true, strict: true }).compile(presentationProfileSchema)
     const profileFiles = (await readdir(profilesDirectory)).filter((file) => file.endsWith('.json'))

@@ -2,7 +2,7 @@ import type { Geometry } from 'geojson'
 import type { StyleSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 
-import { addFeatureSelectionStyle, createSelectionMark, findSelectionGeometry, SELECTION_SOURCE_ID } from '@/runtime/maplibre/featureSelectionStyle'
+import { addFeatureSelectionStyle, createSelectionMark, findSelectionFeature, resolveSelection, SELECTION_SOURCE_ID } from '@/runtime/maplibre/featureSelectionStyle'
 import type { FeatureSelectionV1, FeatureStyleRuleV1, ResolvedFeatureLayerV2 } from '@/runtime/types'
 
 const selection = (geometry: Geometry): FeatureSelectionV1 => ({
@@ -48,7 +48,40 @@ describe('feature selection marks', () => {
   it('recovers the whole source geometry by ID instead of outlining a clipped tile piece', () => {
     const full: Geometry = { type: 'LineString', coordinates: [[0, 0], ...line.coordinates, [7, 9]] }
     const feature = { type: 'Feature' as const, id: 'id-1', properties: {}, geometry: full }
-    expect(findSelectionGeometry({ type: 'FeatureCollection', features: [feature] }, selection(line))).toEqual(full)
-    expect(findSelectionGeometry({ type: 'FeatureCollection', features: [feature, feature] }, selection(line))).toBeUndefined()
+    expect(findSelectionFeature({ type: 'FeatureCollection', features: [feature] }, selection(line))?.geometry).toEqual(full)
+    expect(findSelectionFeature({ type: 'FeatureCollection', features: [feature, feature] }, selection(line))).toBeUndefined()
+  })
+
+  describe('a clicked feature, with the id and properties a map tile reports', () => {
+    const camp = (id: string | number | undefined, name: string, coordinates: number[]) => ({
+      type: 'Feature' as const, ...(id === undefined ? {} : { id }),
+      properties: { name, note: null, links: [{ url: 'https://example.test' }] }, geometry: { type: 'Point' as const, coordinates },
+    })
+    const clicked = (featureId: string, name: string): FeatureSelectionV1 => ({
+      layerId: 'sample', featureId, anchor: [1.01, 2.01], geometry: { type: 'Point', coordinates: [1.001, 2.001] },
+      properties: { name, links: JSON.stringify([{ url: 'https://example.test' }]) },
+    })
+    const resolve = (features: ReturnType<typeof camp>[], selected: FeatureSelectionV1) =>
+      resolveSelection({ type: 'FeatureCollection', features }, selected)
+
+    it('finds a text id that MapLibre reported as 0, with the exact place', () => {
+      const features = [camp('camp-1', 'A', [1, 2]), camp('camp-2', 'B', [3, 4])]
+      expect(resolve(features, clicked('0', 'A'))).toMatchObject({
+        linkId: 'camp-1', featureId: '0', anchor: [1, 2], geometry: { coordinates: [1, 2] }, fromSource: true,
+      })
+    })
+
+    it('keeps numeric ids, including 0', () => {
+      const features = [camp(0, 'A', [1, 2]), camp(5, 'A', [3, 4])]
+      expect(resolve(features, clicked('0', 'A'))).toMatchObject({ linkId: '0', geometry: { coordinates: [1, 2] } })
+      expect(resolve(features, clicked('5', 'A'))).toMatchObject({ linkId: '5', geometry: { coordinates: [3, 4] } })
+    })
+
+    it('never guesses between equal features and never links an id that is missing or shared', () => {
+      expect(resolve([camp('a', 'A', [1, 2]), camp('b', 'A', [3, 4])], clicked('0', 'A'))).toBeUndefined()
+      expect(resolve([camp(undefined, 'A', [1, 2])], clicked('0', 'A'))?.linkId).toBeUndefined()
+      expect(resolve([camp('same', 'A', [1, 2]), camp('same', 'B', [3, 4])], clicked('0', 'A'))?.linkId).toBeUndefined()
+      expect(resolve([camp(0, 'Changed', [1, 2]), camp('b', 'B', [3, 4])], clicked('0', 'A'))).toBeUndefined()
+    })
   })
 })

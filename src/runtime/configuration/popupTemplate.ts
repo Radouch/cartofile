@@ -51,7 +51,6 @@ const voidTags = new Set(['br', 'img'])
 export const MAX_POPUP_TEMPLATE_BUNDLE_LENGTH = 128_000
 export const MAX_POPUP_TEMPLATE_DEPTH = 12
 export const MAX_POPUP_TEMPLATE_NODES = 500
-export const MAX_POPUP_TEMPLATE_REPEAT_ITEMS = 20
 
 export class PopupTemplateConfigurationError extends Error {
   constructor(
