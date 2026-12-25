@@ -27,6 +27,15 @@ it('round trips a view, a stable object and current layers without removing host
   expect(readMapUrl(closed).view).toEqual(readMapUrl(updated).view)
 })
 
+it('keeps the state of the grid only when it is given', () => {
+  const url = new URL('https://example.test/')
+  const shown = writeMapUrl(url, { grid: true })
+  expect(readMapUrl(shown).grid).toBe(true)
+  expect(readMapUrl(writeMapUrl(url, { grid: false })).grid).toBe(false)
+  expect(writeMapUrl(shown, {}).href).toBe(url.href)
+  expect(readMapUrl(new URL('https://example.test/?cf-grid=maybe')).grid).toBeUndefined()
+})
+
 it('does not trust malformed URL values and accepts a globe view near a pole', () => {
   const url = new URL('https://example.test/?cf-view=[0,89,20,"mercator"]&cf-feature=broken&cf-layers=["base",null,[]]')
   expect(readMapUrl(url)).toEqual({ view: undefined, feature: undefined, layers: undefined })

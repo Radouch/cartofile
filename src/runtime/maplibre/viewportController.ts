@@ -35,6 +35,9 @@ import {
   POLAR_NO_DATA_FILL_LAYER_ID,
   setPolarNoDataMaskVisibility,
 } from './polarNoDataMask'
+import {
+  createGraticule, GRATICULE_LAYER_IDS, GRATICULE_SOURCE_ID, graticuleCovers, type Graticule, type GraticuleView,
+} from './graticule'
 import { createShapeHandles, type EditableShape } from './shapeHandles'
 
 export interface ViewportCamera {
@@ -133,6 +136,8 @@ export interface CreateViewportControllerOptions {
   initialLayers?: RenderedComposition
   interactive: boolean
   featureInteractive?: boolean
+  /** Whether the grid of meridians and parallels is shown. Without a value the map has no grid to turn on. */
+  graticule?: boolean
   /** How many pixels around a click or tap count as hitting a feature. */
   clickTolerance?: number
   getEditableData?(sourceId: string): RenderedEditableCollection | undefined
@@ -151,6 +156,7 @@ export interface ViewportController {
   refreshEditableData(): void
   setEditVisuals(visuals?: EditVisuals): void
   setMeasurement(visuals?: MeasurementVisuals): void
+  setGraticule(visible: boolean): void
   /** Makes one feature glow on the map, for example while it is focused in a list of choices. */
   setHighlight(geometry?: unknown): void
   setSelectionHighlight(selection?: FeatureSelectionV1): void
@@ -188,11 +194,13 @@ export function createViewportController({
   initialLayers,
   interactive,
   featureInteractive = false,
+  graticule: graticuleVisible,
   clickTolerance = DEFAULT_CLICK_TOLERANCE_PX,
   getEditableData,
   callbacks,
 }: CreateViewportControllerOptions): ViewportController {
   let map: MapLibreMap | undefined
+  let graticule: Graticule | undefined
   const initialComposition = normalizeRenderedComposition(layers ?? initialLayers ?? [])
 
   try {
@@ -273,6 +281,7 @@ export function createViewportController({
 
   const reportCameraChange = () => {
     if (disposed) return
+    syncGraticule()
     callbacks.onCameraChange?.(readCamera(viewport))
     reportFeaturePosition()
   }
@@ -382,6 +391,7 @@ export function createViewportController({
     resize() {
       if (disposed) return
       viewport.resize()
+      syncGraticule()
       reportFeaturePosition()
     },
     zoomIn() {
@@ -411,6 +421,7 @@ export function createViewportController({
       )
       projectionZooms[projection] = projectedCamera.zoom
       currentProjection = projection
+      syncGraticule()
       reportFeaturePosition()
     },
     setLayers(nextLayers) {
@@ -481,6 +492,14 @@ export function createViewportController({
       if (disposed) return
       measurement = visuals
       syncOverlay()
+    },
+    setGraticule(visible) {
+      if (disposed || graticuleVisible === undefined || visible === graticuleVisible) return
+      graticuleVisible = visible
+      syncGraticule()
+      for (const id of GRATICULE_LAYER_IDS) {
+        if (viewport.getLayer(id)) viewport.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none')
+      }
     },
     setPlacing(placing) {
       if (disposed) return
@@ -908,8 +927,27 @@ export function createViewportController({
     setStylePreservingCamera(viewport, buildStyle(composition, currentProjection))
   }
 
+  function graticuleView(center: GraticuleView['center'], zoom: number, projection: MapProjection): GraticuleView {
+    return { center, zoom, projection, width: container.clientWidth, height: container.clientHeight }
+  }
+
+  /** Draws new lines when the zoom needs another spacing or the map moves beyond the present ones. */
+  function syncGraticule(): void {
+    if (disposed || !graticuleVisible) return
+    const { center, zoom } = readCamera(viewport)
+    const view = graticuleView(center, zoom, currentProjection)
+    if (graticule && graticuleCovers(graticule, view)) return
+    graticule = createGraticule(view)
+    const source = viewport.getSource<GeoJSONSource>(GRATICULE_SOURCE_ID)
+    if (source) void source.setData(graticule.data)
+  }
+
   function buildStyle(composition: RenderedLayerComposition, projection: MapProjection): StyleSpecification {
-    const style = createConfiguredStyle(composition, projection)
+    if (graticuleVisible && !graticule) {
+      graticule = createGraticule(graticuleView(initialView.center, initialView.zoom, projection))
+    }
+    const style = createConfiguredStyle(composition, projection,
+      graticuleVisible === undefined ? undefined : { visible: graticuleVisible, graticule })
     if (composition.features?.length) addFeatureSelectionStyle(style)
     if (!getEditableData) return style
     for (const { source } of composition.features ?? []) {
@@ -953,6 +991,7 @@ function createEmptyController(): ViewportController {
     refreshEditableData() {},
     setEditVisuals() {},
     setMeasurement() {},
+    setGraticule() {},
     setHighlight() {},
     setSelectionHighlight() {},
     setPlacing() {},

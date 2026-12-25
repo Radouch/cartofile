@@ -21,6 +21,7 @@
   "widgets": {
     "search": { "photonEndpoint": "https://photon.komoot.io/api/", "pointZoom": 10 },
     "measurement": true,
+    "graticule": true,
     "swipe": {
       "enabled": true,
       "initiallyActive": false,

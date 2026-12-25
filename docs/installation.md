@@ -28,6 +28,17 @@ To upgrade, back up your installation and update the application assets and sche
 your own configuration, data, HTML, styles and media, and compare them with the updated examples before
 overwriting any files. Read the release notes first for configuration-format changes.
 
+### Upgrade to 0.7.0
+
+Existing configurations keep working, and the presentation profile stays at schema v3. Two things to know:
+
+- The icon of the example map moved from `assets/feature-symbols/capital.svg` to `config/features/symbols/capital.svg`.
+  If your feature definition still uses the old path, keep that file or change the path.
+- The grid of meridians and parallels is a new option. To offer it, add `"graticule": true` to `widgets` in your
+  profile. See [the grid settings](configuration.md#grid-of-meridians-and-parallels).
+
+### Upgrade from 0.2.0
+
 Version 0.3.0 still uses presentation profile schema v3. Existing 0.2.0 profiles do not need migration.
 To share the current map view from a custom standalone page, add the optional `data-map-sync-url` attribute
 to its map element. See [sharing a view](usage.md#share-the-current-view-from-the-address-bar).

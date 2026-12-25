@@ -144,6 +144,7 @@ const {
     setProjection: ReturnType<typeof vi.fn>
     setHighlight: ReturnType<typeof vi.fn>
     setMeasurement: ReturnType<typeof vi.fn>
+    setGraticule: ReturnType<typeof vi.fn>
     setPlacing: ReturnType<typeof vi.fn>
     dispose: ReturnType<typeof vi.fn>
   }
@@ -167,6 +168,7 @@ const {
       setProjection: setProjectionControllers,
       setHighlight: vi.fn(),
       setMeasurement: vi.fn(),
+      setGraticule: vi.fn(),
       setPlacing: vi.fn(),
       dispose: disposeControllers,
     }

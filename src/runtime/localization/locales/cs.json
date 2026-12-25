@@ -187,6 +187,8 @@
     "search.partial": "Některé vrstvy se nepodařilo prohledat.",
     "search.empty": "Žádná shoda.",
     "search.count": "Zobrazené výsledky: {count}",
+    "graticule.button": "Síť",
+    "graticule.title": "Síť poledníků a rovnoběžek",
     "measure.title": "Měření",
     "measure.position": "Poloha",
     "measure.distance": "Vzdálenost",

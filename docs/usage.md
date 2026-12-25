@@ -34,13 +34,14 @@ you type.
 
 Enable `data-map-sync-url` on a standalone map, or pass `syncUrl: true` to `createMap`. Enable it on at most
 one map per page; other maps leave the host URL alone. Copy the address from the browser to share the center,
-zoom, projection, base map and visible layers. To share an open feature, give it a stable, unique top-level
-GeoJSON `id`. Closing the popup removes that feature from the URL.
+zoom, projection, base map, visible layers and grid. To share an open feature, give it a stable, unique top-level
+GeoJSON `id`, which can be a number or text. A feature without such an `id` is left out of the URL, and closing the
+popup removes the feature from it.
 
 The URL changes in place, without adding browser history entries; other query parameters are preserved. Layer
 opacity, custom stacking and the right Swipe pane are not recorded.
 
-## Search and measurements
+## Search, measurements and grid
 
 Enable `widgets.search` in the presentation profile to search thematic layers. If there are multiple layers,
 the panel offers an **All layers** option and a filter for a single layer. The filter only changes search
@@ -49,6 +50,17 @@ the separate **Zoom to feature** button. Add a Photon endpoint only if you also 
 
 Enable `widgets.measurement` to let readers inspect coordinates, measure a route or measure an area. See the
 [widget configuration](configuration.md#measurement-tools) for available settings.
+
+- **Position:** click the map, or type coordinates and choose **Go to**.
+- **Distance:** click along the route. A dashed line follows the mouse with the current length, and each segment shows
+  its own. Double-click, or press Enter while the map has focus, to finish. The next click starts a new route.
+- **Area:** click around the area. Its size appears after the third point.
+
+**Add map center** adds a point without a mouse. On maps up to 600 px wide, the panel is a low bar and a cross marks
+the center of the map. Opening the comparison settings hides the panel but keeps the measurement.
+
+Enable `widgets.graticule` to offer a **Grid** button for meridians and parallels. See the
+[grid settings](configuration.md#grid-of-meridians-and-parallels).
 
 ## Make your own map
 
@@ -156,8 +168,8 @@ example that `/initialFeatureState/visible/0` in the profile references an unkno
 
 The house button closes the current feature and returns to the center and zoom
 in the profile, even after opening a shared URL. It preserves the current projection
-and layers. To restore the projection, layer visibility, order, opacity and comparison
-settings too, open a layer group and choose **Reset map and layers**. This leaves
+and layers. To restore the projection, layer visibility, order, opacity, comparison
+and grid settings too, open a layer group and choose **Reset map and layers**. This leaves
 the map without a selected feature. Reset is unavailable while measuring or editing.
 
 When the browser permits full screen, the button below the house expands only
@@ -172,7 +184,7 @@ the underlying map data.
 
 | Layout | Profile settings |
 | --- | --- |
-| Full | Use the default desktop groups and enable search, measurement and comparison as needed. |
+| Full | Use the default desktop groups and enable search, measurement, grid and comparison as needed. |
 | Compact | Set `"desktopLayerControl": "button"` to keep a single Layers button at every width. |
 | Minimal | Use the compact setting, set `"allowLayerReorder": false` and `"projectionSwitcher": false`, and omit `widgets`. |
 

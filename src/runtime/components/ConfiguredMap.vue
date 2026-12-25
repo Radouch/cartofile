@@ -54,6 +54,7 @@ const props = defineProps<{
 const profile = ref<PresentationProfileV3>()
 const initialView = ref<InitialView>()
 const linkedFeature = shallowRef<FeatureSelectionV1>()
+const linkedGrid = ref<boolean>()
 let keepInitialView = false
 const mapDefinition = ref<MapDefinitionV2>()
 const layers = ref<readonly ResolvedMapLayerV2[]>([])
@@ -105,6 +106,7 @@ onMounted(async () => {
       localizedFeatureDefinition,
     )
     const urlState = props.syncUrl ? readMapUrl(new URL(window.location.href)) : {}
+    linkedGrid.value = urlState.grid
     initialView.value = urlState.view ?? loadedProfile.initialView
     // A shared view takes precedence, including a URL saved with no selected feature.
     const profileFeature = urlState.view || urlState.layers || urlState.feature
@@ -194,6 +196,8 @@ onBeforeUnmount(() => {
       :click-tolerance="profile.clickTolerance"
       :search="profile.widgets?.search"
       :measurement="profile.widgets?.measurement"
+      :graticule="profile.widgets?.graticule"
+      :linked-grid="linkedGrid"
       :swipe-choices="profile.widgets?.swipe?.selectableLayers"
       :compact-breakpoint="profile.compactBreakpoint"
       :desktop-layer-control="profile.desktopLayerControl"

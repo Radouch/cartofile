@@ -120,6 +120,7 @@ export interface SwipeWidgetConfigV3 {
 export interface WidgetsConfigV3 {
   search?: { photonEndpoint?: string; pointZoom?: number }
   measurement?: boolean | { tools: readonly MeasurementTool[] }
+  graticule?: boolean | { initiallyVisible: boolean }
   swipe?: SwipeWidgetConfigV3
 }
 

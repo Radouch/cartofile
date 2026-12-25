@@ -527,6 +527,23 @@ button:where(:enabled) {
   opacity: 0.65;
 }
 
+/* On narrow maps the tools share one row, so only their icons are visible. */
+@container (max-width: 480px) {
+  .map-tool-toggle {
+    justify-content: center;
+    min-width: 2.75rem;
+  }
+
+  .map-tool-toggle > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .map-swipe-toggle__icon {
   width: 1rem;
   height: 1rem;
@@ -1258,7 +1275,8 @@ button:where(:enabled) {
   }
 }
 
-@container (max-width: 42rem) {
+/* The note stays above the row of tools unless the map is wide enough for both. */
+@container (max-width: 90rem) {
   .map-presentation--polar .map-presentation__warning {
     bottom: 9.5rem;
   }

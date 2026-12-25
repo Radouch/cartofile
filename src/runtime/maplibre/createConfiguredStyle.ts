@@ -6,6 +6,7 @@ import type {
 import { supportsLayerOpacity } from '../types'
 import type { MapLayerV2, MapProjection, ResolvedFeatureLayerV2 } from '../types'
 import { createFeatureRenderPlan } from './featureStyle'
+import { createGraticuleLayers, createGraticuleSource, GRATICULE_SOURCE_ID, type Graticule } from './graticule'
 import {
   createPolarNoDataLayers,
   createPolarNoDataSource,
@@ -38,6 +39,8 @@ export function getEffectiveLayerOpacity(
 export function createConfiguredStyle(
   configuredComposition: RenderedComposition,
   projection: MapProjection,
+  /** Present when the reader can turn the grid on. The lines go under the features. */
+  grid?: { readonly visible: boolean; readonly graticule?: Graticule },
 ): StyleSpecification {
   const composition = normalizeRenderedComposition(configuredComposition)
   const sources: Record<string, SourceSpecification> = {}
@@ -110,6 +113,10 @@ export function createConfiguredStyle(
   const featurePlan = createFeatureRenderPlan(composition.features ?? [])
   sources[POLAR_NO_DATA_SOURCE_ID] = createPolarNoDataSource()
   layers.push(...createPolarNoDataLayers(projection))
+  if (grid) {
+    sources[GRATICULE_SOURCE_ID] = createGraticuleSource(grid.graticule)
+    layers.push(...createGraticuleLayers(grid.visible))
+  }
   Object.assign(sources, featurePlan.sources)
   layers.push(...featurePlan.layers)
 

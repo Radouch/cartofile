@@ -187,6 +187,8 @@
     "search.partial": "Some map layers could not be searched.",
     "search.empty": "No matches.",
     "search.count": "Results shown: {count}",
+    "graticule.button": "Grid",
+    "graticule.title": "Grid of meridians and parallels",
     "measure.title": "Measure",
     "measure.position": "Position",
     "measure.distance": "Distance",

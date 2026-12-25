@@ -36,7 +36,7 @@ import SwipeDivider from './SwipeDivider.vue'
 import SwipeWidgetPanel from './SwipeWidgetPanel.vue'
 import { mapWarningMessageKeys } from './mapWarning'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   initialView: InitialView
   homeView?: InitialView
   allowLayerReorder?: boolean
@@ -48,6 +48,9 @@ const props = defineProps<{
   clickTolerance?: number
   search?: WidgetsConfigV3['search']
   measurement?: WidgetsConfigV3['measurement']
+  graticule?: WidgetsConfigV3['graticule']
+  /** The state of the grid in a shared link. */
+  linkedGrid?: boolean | undefined
   swipeChoices?: import('../types').SwipeLayerChoices
   compactBreakpoint?: number
   desktopLayerControl?: import('../types').PresentationProfileV3['desktopLayerControl']
@@ -62,7 +65,7 @@ const props = defineProps<{
   editingError?: string
   onReady: () => void
   onFatal: (error: Error) => void
-}>()
+}>(), { linkedGrid: undefined })
 
 const presentation = ref<HTMLElement>()
 const primaryContainer = ref<HTMLElement>()
@@ -83,6 +86,8 @@ const selectedPane = ref<'left' | 'right'>('left')
 const featureChoices = ref<readonly FeatureSelectionV1[]>()
 const measuring = ref(false)
 const measurementPanel = ref<InstanceType<typeof MeasurementPanel>>()
+const gridByDefault = computed(() => typeof props.graticule === 'object' && props.graticule.initiallyVisible)
+const gridVisible = ref(props.linkedGrid ?? gridByDefault.value)
 const editingOpen = ref(false)
 const editingPanel = ref<InstanceType<typeof FeatureEditingPanel>>()
 const proposalAdd = ref<InstanceType<typeof ProposalAddControl>>()
@@ -185,12 +190,14 @@ function scheduleAddressUpdate(): void {
       feature: selection?.linkId
         ? { layerId: selection.layerId, id: selection.linkId, anchor: selection.anchor }
         : undefined,
+      grid: props.graticule && gridVisible.value !== gridByDefault.value ? gridVisible.value : undefined,
     })
     if (next.href !== current.href) window.history.replaceState(window.history.state, '', next)
   }, 120)
 }
 
-watch([selectedFeature, currentProjection, () => props.composition.mapState, editingOpen], scheduleAddressUpdate)
+watch([selectedFeature, currentProjection, () => props.composition.mapState, editingOpen, gridVisible], scheduleAddressUpdate)
+watch(gridVisible, (visible) => controller?.setGraticule(visible))
 
 
 function initializeIfVisible(): void {
@@ -212,6 +219,7 @@ function initializeIfVisible(): void {
     initialView: props.initialView,
     interactionMode: props.interactionMode,
     ...(props.clickTolerance === undefined ? {} : { clickTolerance: props.clickTolerance }),
+    ...(props.graticule ? { graticule: gridVisible.value } : {}),
     accessibleName: props.accessibleName,
     locale: localization.value.mapLibreLocale,
     primaryLayers: initialSwipe ? initialSwipe.left : props.composition,
@@ -296,7 +304,9 @@ function initializeIfVisible(): void {
 function setMeasuring(active: boolean) {
   measuring.value = active
   controller?.setPlacing(active)
-  if (active) closeFeaturePopup(false)
+  if (!active) return
+  closeFeaturePopup(false)
+  swipePanelOpen.value = false
 }
 
 function restoreExtent() {
@@ -309,6 +319,7 @@ function resetMap() {
   if (status.value !== 'ready' || editingOpen.value || measuring.value) return
   swipePanelOpen.value = false
   props.stateStore.reset()
+  gridVisible.value = gridByDefault.value
   setProjection((props.homeView ?? props.initialView).projection)
   restoreExtent()
 }
@@ -682,14 +693,33 @@ onBeforeUnmount(() => {
       <MeasurementPanel
         v-if="measurement && status === 'ready' && (contextualEditor || !editingOpen)"
         :disabled="editingOpen"
+        :covered="swipePanelOpen"
         ref="measurementPanel"
         :tools="typeof measurement === 'object' ? measurement.tools : undefined"
         :get-center="editingView.getCenter"
         :project="editingView.project"
         @active="setMeasuring"
+        @uncover="swipePanelOpen = false"
         @draw="controller?.setMeasurement($event)"
         @go="controller?.showPoint($event, true)"
       />
+      <button
+        v-if="graticule"
+        type="button"
+        class="map-swipe-toggle map-tool-toggle"
+        :class="{ 'is-active': gridVisible }"
+        data-map-graticule
+        :title="localization.translate('graticule.title')"
+        :aria-pressed="gridVisible"
+        :disabled="status !== 'ready'"
+        @click="gridVisible = !gridVisible"
+      >
+        <svg class="map-swipe-toggle__icon map-measure__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3c3.3 2.6 4.5 5.6 4.5 9s-1.2 6.4-4.5 9c-3.3-2.6-4.5-5.6-4.5-9s1.2-6.4 4.5-9M4.6 7.5h14.8M4.6 16.5h14.8" />
+        </svg>
+        <span>{{ localization.translate('graticule.button') }}</span>
+      </button>
       <ProposalAddControl
         v-if="contextualEditor && editor && status === 'ready' && currentProjection === 'mercator'"
         ref="proposalAdd"
@@ -700,6 +730,9 @@ onBeforeUnmount(() => {
         @choose="startContextualCreate"
       />
     </MapNavigationControls>
+
+    <!-- On narrow maps it marks the place that the button for the center of the map adds. -->
+    <div v-if="measuring && !swipePanelOpen && measurementPanel?.mode !== 'position'" class="map-measure-cross" aria-hidden="true"></div>
 
     <SwipeWidgetPanel
       :choices="swipeChoices"

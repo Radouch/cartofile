@@ -1,4 +1,4 @@
-import { createApp, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 import { expect, it, vi } from 'vitest'
 import MeasurementPanel from '@/runtime/components/MeasurementPanel.vue'
 
@@ -107,4 +107,34 @@ it('follows the mouse, lists segments, and starts again after a double click', a
     app.unmount()
   }
   expect(draw).toHaveBeenLastCalledWith(undefined)
+})
+
+it('keeps the measurement while another panel covers it', async () => {
+  const host = document.createElement('div')
+  const covered = ref(false)
+  const panel = ref<InstanceType<typeof MeasurementPanel>>()
+  const active = vi.fn()
+  const app = createApp({
+    render: () => h(MeasurementPanel, {
+      ref: panel, getCenter: () => undefined, tools: ['distance'], covered: covered.value,
+      onActive: active, onUncover: () => { covered.value = false },
+    }),
+  })
+  app.mount(host)
+  const trigger = host.querySelector('button')!
+  try {
+    trigger.click()
+    panel.value!.handleMapPoint([0, 0])
+    covered.value = true
+    await nextTick()
+    expect(host.querySelector('.map-measure')).toBeNull()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    panel.value!.handleMapPoint([1, 0])
+    trigger.click()
+    await nextTick()
+    expect(host.querySelector('output')!.textContent).toMatch(/^111.* km$/)
+    expect(active.mock.calls).toEqual([[true]])
+  } finally {
+    app.unmount()
+  }
 })

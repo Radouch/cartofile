@@ -168,3 +168,100 @@
   .map-measure__coordinates { grid-template-columns: 1fr; }
   .map-measure__mode span { font-size: .78rem; }
 }
+
+.map-measure-cross { display: none; }
+
+/* On narrow maps the panel is a low bar in place of the tools, so that the center of the map stays visible. */
+@container (max-width: 600px) {
+  .map-measure {
+    bottom: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: calc(100cqw - 1rem);
+    font-size: .8rem;
+  }
+
+  .map-measure .map-swipe-panel__header {
+    grid-area: 1 / 2;
+    padding: 0 .25rem;
+    border-bottom: 1px solid var(--map-control-rule);
+  }
+
+  .map-measure .map-swipe-panel__title,
+  .map-measure__hint,
+  .map-measure__result-label,
+  .map-measure__unit-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .map-measure__modes { grid-area: 1 / 1; }
+  .map-measure__body {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem .5rem;
+    padding: .4rem .5rem;
+  }
+
+  /* The unit stands next to the result, and all buttons share the last row. */
+  .map-measure__options { display: contents; }
+  .map-measure__result {
+    flex: 1 1 calc(100% - 6.5rem);
+    box-sizing: border-box;
+    padding: .15rem .5rem;
+  }
+
+  .map-measure output,
+  .map-measure__value { font-size: 1rem; }
+  .map-measure__segment { font-size: .75rem; }
+  .map-measure__options label { flex: 0 0 5.75rem; }
+  .map-measure__actions {
+    flex-wrap: nowrap;
+    margin-left: auto;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .map-measure input:not([type='radio']),
+  .map-measure select,
+  .map-measure__button { min-height: 2.75rem; }
+
+  .map-measure__position,
+  .map-measure__result:has(+ .map-measure__position) { flex-basis: 100%; }
+  .map-measure__position {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: .5rem;
+  }
+
+  .map-measure__coordinates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .map-measure-cross {
+    position: absolute;
+    z-index: 2;
+    top: 50%;
+    left: 50%;
+    display: block;
+    width: 1.75rem;
+    height: 1.75rem;
+    translate: -50% -50%;
+    background:
+      linear-gradient(var(--map-ink), var(--map-ink)) center / 2px 100% no-repeat,
+      linear-gradient(var(--map-ink), var(--map-ink)) center / 100% 2px no-repeat;
+    filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
+    pointer-events: none;
+  }
+}
+
+@container (max-width: 340px) {
+  .map-measure__options label { flex-basis: 4.75rem; }
+  .map-measure__result { flex-basis: calc(100% - 5.25rem); }
+  .map-measure__segment { font-size: .7rem; }
+  .map-measure__button { padding-inline: .3rem; font-size: .72rem; }
+}
