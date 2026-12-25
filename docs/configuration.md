@@ -353,7 +353,7 @@ rendering above it. The mask is hidden in Mercator.
 
 ### Measurement tools
 
-Set `"measurement": true` inside the presentation profile's `widgets` object to enable Position, Distance and Area. The standalone example enables them. Position accepts decimal degrees or degrees, minutes and seconds. Distance and area use spherical measurements and offer metric, statute and nautical units. Each map keeps its own temporary measurement.
+Set `"measurement": true` inside the presentation profile's `widgets` object to enable Position, Distance and Area. The standalone example enables them. Position accepts decimal degrees or degrees, minutes and seconds. Distance and area use spherical measurements and offer metric, statute and nautical units. A route shows the length of each segment and follows the mouse with the current distance until a double click or Enter finishes it; its segments are drawn as great circles, the shortest paths on the sphere. Each map keeps its own temporary measurement.
 
 ### Search
 

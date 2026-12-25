@@ -68,6 +68,8 @@ export interface ViewportControllerCallbacks {
   /** Reports the highlighted selection again once its exact geometry and id were found in the source data. */
   onFeatureResolve?(selection: FeatureSelectionV1, resolved: FeatureSelectionV1): void
   onMapPoint?(coordinates: Coordinates): boolean
+  /** Reports the place under the mouse, or undefined when the mouse leaves the map. */
+  onMapPointer?(coordinates: Coordinates | undefined): void
   /** Reports the new position while the edited point's marker is dragged or nudged with arrow keys. */
   onEditMove?(coordinates: Coordinates): void
   /** Reports the vertices while a line's or area's handles are dragged; final is true when the change ends. */
@@ -106,6 +108,21 @@ export interface EditVisuals {
   readonly label?: string
 }
 
+/** What the map draws while a reader measures. */
+export interface MeasurementVisuals {
+  readonly kind: 'Point' | ShapeKind
+  readonly vertices: readonly Coordinates[]
+  /** The measured parts of a route, each with its length. */
+  readonly segments?: readonly MeasuredSegment[]
+  /** The part between the last placed point and the mouse. */
+  readonly live?: MeasuredSegment
+}
+
+export interface MeasuredSegment {
+  readonly path: readonly Coordinates[]
+  readonly label: string
+}
+
 export interface CreateViewportControllerOptions {
   container: HTMLElement
   initialView: InitialView
@@ -133,6 +150,7 @@ export interface ViewportController {
   zoomToFeature(selection: FeatureSelectionV1, select?: boolean, pointZoom?: number): void
   refreshEditableData(): void
   setEditVisuals(visuals?: EditVisuals): void
+  setMeasurement(visuals?: MeasurementVisuals): void
   /** Makes one feature glow on the map, for example while it is focused in a list of choices. */
   setHighlight(geometry?: unknown): void
   setSelectionHighlight(selection?: FeatureSelectionV1): void
@@ -156,6 +174,7 @@ export interface ViewportController {
 
 const MERCATOR_NAVIGATION_LATITUDE = 84
 const EDIT_OVERLAY_ID = 'emc-edit-overlay'
+const MEASURE_COLOR = '#0a66c2'
 /** The default number of pixels around a click or tap that count as hitting a feature. */
 export const DEFAULT_CLICK_TOLERANCE_PX = 8
 
@@ -227,6 +246,7 @@ export function createViewportController({
   let editInsets = { top: 0, right: 0, bottom: 0, left: 0 }
   let editVisuals: EditVisuals | undefined
   let drawingCursor: Coordinates | undefined
+  let measurement: MeasurementVisuals | undefined
   let overlayData: unknown
   const shapeHandles = createShapeHandles(viewport, (vertices, final) => {
     if (!disposed) callbacks.onShapeChange?.(vertices, final)
@@ -327,11 +347,13 @@ export function createViewportController({
   }
 
   const mouseMoveHandler = (event: MapMouseEvent) => {
+    callbacks.onMapPointer?.([event.lngLat.lng, event.lngLat.lat])
     if (!editVisuals?.drawing || editVisuals.drawing.cursor) return
     drawingCursor = [event.lngLat.lng, event.lngLat.lat]
     syncOverlay()
   }
   const mouseOutHandler = () => {
+    callbacks.onMapPointer?.(undefined)
     if (!drawingCursor) return
     drawingCursor = undefined
     syncOverlay()
@@ -455,6 +477,11 @@ export function createViewportController({
       shapeHandles.update(visuals?.shape)
       syncOverlay()
     },
+    setMeasurement(visuals) {
+      if (disposed) return
+      measurement = visuals
+      syncOverlay()
+    },
     setPlacing(placing) {
       if (disposed) return
       viewport.getCanvas().style.cursor = placing ? 'crosshair' : ''
@@ -570,9 +597,10 @@ export function createViewportController({
    */
   function overlayFeatures(visuals: EditVisuals | undefined): Feature[] {
     const features: Feature[] = []
-    const add = (role: string, geometry: Geometry, color?: string) => {
-      features.push({ type: 'Feature', properties: { role, ...(color ? { color } : {}) }, geometry })
+    const add = (role: string, geometry: Geometry, color?: string, properties?: Feature['properties']) => {
+      features.push({ type: 'Feature', properties: { role, ...(color ? { color } : {}), ...properties }, geometry })
     }
+    if (measurement) addMeasurement(measurement, add)
     if (highlight) add(highlight.type === 'Point' || highlight.type === 'MultiPoint' ? 'hint-point' : 'hint', highlight)
     if (!visuals) return features
     if (visuals.selectedShape) add(visuals.selectedShape.tone === 'danger' ? 'danger' : 'halo', visuals.selectedShape.geometry)
@@ -609,6 +637,40 @@ export function createViewportController({
     const vertex = selected === undefined ? undefined : visuals.shape?.vertices[selected]
     if (vertex) add('vertex-selected', { type: 'Point', coordinates: [...vertex] })
     return features
+  }
+
+  function addMeasurement(
+    { kind, vertices, segments = [], live }: MeasurementVisuals,
+    add: (role: string, geometry: Geometry, color?: string, properties?: Feature['properties']) => void,
+  ): void {
+    const line = (path: readonly Coordinates[]): Geometry => shapeGeometry('LineString', path)
+    const label = ({ path, label: text }: MeasuredSegment, priority: number) => {
+      const index = Math.floor(path.length / 2)
+      const middle = path[index]
+      if (!middle || !text) return
+      // The label sits above the line, on the side where the line falls away from it.
+      const before = viewport.project(path[index - 1] ?? middle)
+      const after = viewport.project(path[index + 1] ?? middle)
+      const falling = (after.x - before.x) * (after.y - before.y) >= 0
+      add('measure-label', { type: 'Point', coordinates: [...middle] }, undefined, { text, priority, falling })
+    }
+    if (kind === 'Polygon') {
+      const closed = vertices.length >= 3
+      if (closed) add('draw-fill', shapeGeometry('Polygon', vertices), MEASURE_COLOR)
+      if (vertices.length >= 2) add('draw-line', line(closed ? [...vertices, vertices[0]!] : vertices), MEASURE_COLOR)
+    }
+    for (const segment of segments) {
+      add('draw-line', line(segment.path), MEASURE_COLOR)
+      label(segment, 1)
+    }
+    if (live) {
+      add('rubber', line(live.path), MEASURE_COLOR)
+      label(live, 0)
+    }
+    for (const vertex of vertices) {
+      if (kind === 'Point') add('hint-point', { type: 'Point', coordinates: [...vertex] })
+      add('draw-vertex', { type: 'Point', coordinates: [...vertex] })
+    }
   }
 
   function syncOverlay(): void {
@@ -677,6 +739,16 @@ export function createViewportController({
           'circle-radius': 12, 'circle-color': '#d24b32', 'circle-opacity': 0.15,
           'circle-stroke-color': '#d24b32', 'circle-stroke-width': 3,
         },
+      },
+      {
+        // The style has no glyphs, so the map draws the text with a font of the reader's device.
+        id: EDIT_OVERLAY_ID + '-label', type: 'symbol', source: EDIT_OVERLAY_ID, filter: role('measure-label'),
+        layout: {
+          'text-field': ['get', 'text'], 'text-size': 14, 'symbol-sort-key': ['get', 'priority'],
+          'text-anchor': ['case', ['get', 'falling'], 'bottom-left', 'bottom-right'],
+          'text-offset': ['case', ['get', 'falling'], ['literal', [0.3, -0.3]], ['literal', [-0.3, -0.3]]],
+        },
+        paint: { 'text-color': '#17231f', 'text-halo-color': '#ffffff', 'text-halo-width': 2.5 },
       },
     ]
     // The glow goes under the feature layers, so the selected line or area stays visible on top of it.
@@ -880,6 +952,7 @@ function createEmptyController(): ViewportController {
     zoomToFeature() {},
     refreshEditableData() {},
     setEditVisuals() {},
+    setMeasurement() {},
     setHighlight() {},
     setSelectionHighlight() {},
     setPlacing() {},

@@ -144,14 +144,16 @@
 
 .map-measure__result-label { font-size: .75rem; font-weight: 650; }
 .map-measure output,
-.map-measure__empty {
+.map-measure__value {
   overflow-wrap: anywhere;
   font-size: 1.2rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
 
-.map-measure output:empty { margin-top: -.12rem; }
+.map-measure output:empty,
+.map-measure output.visually-hidden { margin-top: -.12rem; }
+.map-measure__segment { font-size: .8rem; font-variant-numeric: tabular-nums; }
 .map-measure__result.is-invalid output { font-size: .85rem; }
 
 .map-measure input:focus-visible,

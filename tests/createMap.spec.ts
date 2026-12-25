@@ -143,6 +143,8 @@ const {
     zoomOut: ReturnType<typeof vi.fn>
     setProjection: ReturnType<typeof vi.fn>
     setHighlight: ReturnType<typeof vi.fn>
+    setMeasurement: ReturnType<typeof vi.fn>
+    setPlacing: ReturnType<typeof vi.fn>
     dispose: ReturnType<typeof vi.fn>
   }
 
@@ -164,6 +166,8 @@ const {
       zoomOut: vi.fn(),
       setProjection: setProjectionControllers,
       setHighlight: vi.fn(),
+      setMeasurement: vi.fn(),
+      setPlacing: vi.fn(),
       dispose: disposeControllers,
     }
     viewportInstances.push(viewport)

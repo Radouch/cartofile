@@ -156,7 +156,8 @@ const selectedPopup = computed<RenderedFeaturePopupV2 | undefined>(() => {
 // The editor reaches the map through these few calls only.
 const editingView: EditingMapView = {
   setEditVisuals: (visuals) => controller?.setEditVisuals(visuals),
-  setPlacing: (placing) => controller?.setPlacing(placing),
+  // The editor is created again after a change of projection, also in the middle of a measurement.
+  setPlacing: (placing) => controller?.setPlacing(placing || measuring.value),
   setPadding: (padding) => controller?.setPadding(padding),
   showPoint: (coordinates, center, instant) => controller?.showPoint(coordinates, center, instant),
   showBounds: (bounds) => controller?.showBounds(bounds),
@@ -219,9 +220,10 @@ function initializeIfVisible(): void {
     ...(props.editor ? { getEditableData: (id: string) => props.editor?.rendered.value.get(id) } : {}),
     callbacks: {
       onMapPoint(coordinates) {
-        if (measurementPanel.value?.addPoint(coordinates)) return true
+        if (measurementPanel.value?.handleMapPoint(coordinates)) return true
         return editingPanel.value?.handleMapPoint(coordinates) ?? false
       },
+      onMapPointer: (coordinates) => measurementPanel.value?.setPointer(coordinates),
       ...(props.editor
         ? {
             onEditMove: (coordinates) => props.editor?.setPosition(coordinates),
@@ -289,6 +291,12 @@ function initializeIfVisible(): void {
     },
   })
   syncPolarNoDataDescription()
+}
+
+function setMeasuring(active: boolean) {
+  measuring.value = active
+  controller?.setPlacing(active)
+  if (active) closeFeaturePopup(false)
 }
 
 function restoreExtent() {
@@ -610,6 +618,7 @@ onBeforeUnmount(() => {
       ref="primaryContainer"
       class="map-presentation__map"
       :class="{ 'map-presentation__map--left': swipeActive }"
+      @keydown.enter="measurementPanel?.finish()"
     ></div>
 
     <div
@@ -676,8 +685,9 @@ onBeforeUnmount(() => {
         ref="measurementPanel"
         :tools="typeof measurement === 'object' ? measurement.tools : undefined"
         :get-center="editingView.getCenter"
-        @active="measuring = $event; if ($event) closeFeaturePopup(false)"
-        @draw="(geometry) => { controller?.setHighlight('left', geometry); controller?.setHighlight('right', geometry) }"
+        :project="editingView.project"
+        @active="setMeasuring"
+        @draw="controller?.setMeasurement($event)"
         @go="controller?.showPoint($event, true)"
       />
       <ProposalAddControl
