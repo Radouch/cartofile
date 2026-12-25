@@ -94,6 +94,22 @@ describe('MapLayerPanel', () => {
     app.unmount()
   })
 
+  it('draws a line sample as a bar without height, so the row centers it', async () => {
+    const route: ResolvedFeatureLayerV2 = {
+      ...feature,
+      styles: [
+        { id: 'place', geometry: 'LineString', style: { type: 'line', color: '#216869', width: 3, dashArray: [2, 1] } },
+      ],
+    }
+    const { app, root } = mountPanel({ featureLayers: [route] })
+    root.querySelector<HTMLButtonElement>('[data-map-feature-legend]')!.click()
+    await nextTick()
+    const sample = root.querySelector<HTMLElement>('.map-control__legend-swatch')!
+    expect(sample.style.height).toBe('0px')
+    expect(sample.style.borderTop).toContain('3px dashed')
+    app.unmount()
+  })
+
   it('hides reordering when disallowed and emits the optional reset action', () => {
     const { app, root, onResetMap } = mountPanel({ allowReorder: false, canReset: true })
     expect(root.querySelector('[data-map-feature-reorder]')).toBeNull()
@@ -127,7 +143,7 @@ describe('MapLayerPanel', () => {
   })
 })
 
-function mountPanel(options: { allowReorder?: boolean; canReset?: boolean } = {}) {
+function mountPanel(options: { allowReorder?: boolean; canReset?: boolean; featureLayers?: ResolvedFeatureLayerV2[] } = {}) {
   const root = document.createElement('div')
   document.body.append(root)
   const composition = reactive({
