@@ -189,7 +189,7 @@ watch(visuals, (next) => emit('draw', next))
 onBeforeUnmount(() => {
   if (open.value) { emit('active', false); emit('draw', undefined) }
 })
-defineExpose({ addPoint, handleMapPoint, setPointer, finish })
+defineExpose({ addPoint, handleMapPoint, setPointer, finish, mode })
 </script>
 
 <template>
@@ -248,7 +248,7 @@ defineExpose({ addPoint, handleMapPoint, setPointer, finish })
       </form>
       <template v-else>
         <div class="map-measure__options">
-          <label>{{ t('measure.unit') }}
+          <label><span class="map-measure__unit-label">{{ t('measure.unit') }}</span>
             <select v-model="unit"><option v-for="(_, symbol) in units" :key="symbol">{{ symbol }}</option></select>
           </label>
           <button class="map-measure__button" type="button" @click="addCenter">{{ t('measure.center') }}</button>

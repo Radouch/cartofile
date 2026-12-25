@@ -731,6 +731,9 @@ onBeforeUnmount(() => {
       />
     </MapNavigationControls>
 
+    <!-- On narrow maps it marks the place that the button for the center of the map adds. -->
+    <div v-if="measuring && !swipePanelOpen && measurementPanel?.mode !== 'position'" class="map-measure-cross" aria-hidden="true"></div>
+
     <SwipeWidgetPanel
       :choices="swipeChoices"
       v-if="swipeActive && swipeAllowLayerSelection && swipePanelOpen"
