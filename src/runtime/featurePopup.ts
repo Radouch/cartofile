@@ -5,7 +5,6 @@ import type {
   PopupTemplateValueExpressionV2,
   ResolvedFeatureLayerV2,
 } from './types'
-import { MAX_POPUP_TEMPLATE_REPEAT_ITEMS } from './configuration/popupTemplate'
 
 export interface RenderedPopupElementV2 {
   readonly type: 'element'
@@ -93,7 +92,7 @@ function renderNode(
       ? getLocalizedValue(rawCollection, requestedLocale)
       : rawCollection
     if (!Array.isArray(collection)) return []
-    return collection.slice(0, MAX_POPUP_TEMPLATE_REPEAT_ITEMS).flatMap((item) =>
+    return collection.flatMap((item) =>
       renderNode(
         { ...node, repeat: undefined },
         {
