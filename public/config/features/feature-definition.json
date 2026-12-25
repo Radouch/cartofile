@@ -69,7 +69,7 @@
           },
           "style": {
             "type": "icon",
-            "image": "../../assets/feature-symbols/capital.svg",
+            "image": "./symbols/capital.svg",
             "size": 0.5,
             "anchor": "center",
             "fallback": {
