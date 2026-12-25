@@ -2,7 +2,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { GeoJSONStoreFeatures, TerraDraw, TerraDrawMouseEvent } from 'terra-draw'
 
 import type { Coordinates } from '../editing/featureData'
-import { sameVertices, shapeGeometry, shapeVertices, type ShapeKind } from '../editing/geometry'
+import { samePosition, shapeGeometry, shapeVertices, type ShapeKind } from '../editing/geometry'
 
 /** The line or area being edited, as the map should show it with its handles. */
 export interface EditableShape {
@@ -19,6 +19,12 @@ const FEATURE_ID = 'emc-edited-shape'
 const PREFIX = 'emc-td'
 const MODE: Record<ShapeKind, string> = { LineString: 'linestring', Polygon: 'polygon' }
 const FALLBACK_COLOR = '#216869'
+/** Terra Draw refuses coordinates with more decimals than this. */
+const PRECISION = 9
+
+function roundVertices(vertices: readonly Coordinates[], decimals = PRECISION): Coordinates[] {
+  return vertices.map(([lng, lat]) => [Number(lng.toFixed(decimals)), Number(lat.toFixed(decimals))])
+}
 
 type TerraDrawModules = [typeof import('terra-draw'), typeof import('terra-draw-maplibre-gl-adapter')]
 let terraDrawModules: Promise<TerraDrawModules> | undefined
@@ -38,6 +44,8 @@ function loadTerraDraw(): Promise<TerraDrawModules> {
 export function createShapeHandles(
   map: MapLibreMap,
   onChange: (vertices: Coordinates[], final: boolean) => void,
+  /** Called when Terra Draw refuses to show a shape, or accepts one again. See isRefused. */
+  onRefusedChange: () => void,
 ) {
   let draw: TerraDraw | undefined
   let shown: EditableShape | undefined
@@ -45,6 +53,7 @@ export function createShapeHandles(
   let nextId = 0
   let modules: TerraDrawModules | undefined
   let disposed = false
+  let refused = false
   /** True while a drag starts, so a vertex inserted for it becomes one step together with the drag. */
   let dragStarting = false
 
@@ -76,7 +85,7 @@ export function createShapeHandles(
       }
     }
     const instance = new TerraDraw({
-      adapter: new TerraDrawMapLibreGLAdapter({ map, prefixId: PREFIX, coordinatePrecision: 9 }),
+      adapter: new TerraDrawMapLibreGLAdapter({ map, prefixId: PREFIX, coordinatePrecision: PRECISION }),
       // Terra Draw also needs IDs for its own handles, so each one gets a new number.
       idStrategy: { isValidId: (id) => typeof id === 'string' && id.length > 0, getId: () => 'emc-handle-' + (nextId += 1) },
       modes: [
@@ -139,10 +148,31 @@ export function createShapeHandles(
       id: FEATURE_ID,
       type: 'Feature',
       properties: { mode: MODE[shape.kind] },
-      geometry: shapeGeometry(shape.kind, shape.vertices),
+      geometry: shapeGeometry(shape.kind, roundVertices(shape.vertices)),
     } as GeoJSONStoreFeatures
     const [validation] = draw.addFeatures([feature])
     if (validation?.valid) draw.selectFeature(FEATURE_ID)
+    else console.error('The line or area cannot be shown with handles.', validation?.reason)
+    setRefused(!validation?.valid)
+  }
+
+  function setRefused(next: boolean) {
+    if (refused === next) return
+    refused = next
+    onRefusedChange()
+  }
+
+  /**
+   * True when Terra Draw already shows these vertices. The editor may keep more decimals than Terra Draw accepts,
+   * or fewer than Terra Draw keeps while dragging.
+   */
+  function showsVertices(vertices: readonly Coordinates[]): boolean {
+    const current = readVertices()
+    if (!current || current.length !== vertices.length) return false
+    const exact = roundVertices(vertices)
+    const edited = roundVertices(current, 5)
+    return vertices.every((vertex, index) =>
+      samePosition(current[index]!, exact[index]!) || samePosition(edited[index]!, vertex))
   }
 
   function stop() {
@@ -161,6 +191,7 @@ export function createShapeHandles(
     if (!shape || shape.vertices.length < (shape.kind === 'Polygon' ? 3 : 2)) {
       stop()
       shown = undefined
+      setRefused(false)
       return
     }
     const key = JSON.stringify([shape.kind, shape.color, shape.touch, shape.interactive])
@@ -184,14 +215,12 @@ export function createShapeHandles(
       styleKey = key
       draw = create(shape, modules)
       add(shape)
-    } else if (!sameVertices(readVertices() ?? [], shape.vertices)) {
-      // Terra Draw keeps more decimals while dragging. The editor's rounded copy only replaces it when they differ.
-      const current = readVertices()
-      const rounded = current?.map(([lng, lat]) => [Number(lng.toFixed(5)), Number(lat.toFixed(5))] as Coordinates)
-      if (!rounded || !sameVertices(rounded, shape.vertices)) {
-        if (draw.hasFeature(FEATURE_ID)) draw.updateFeatureGeometry(FEATURE_ID, shapeGeometry(shape.kind, shape.vertices))
-        else add(shape)
+    } else if (!showsVertices(shape.vertices)) {
+      if (draw.hasFeature(FEATURE_ID)) {
+        draw.updateFeatureGeometry(FEATURE_ID, shapeGeometry(shape.kind, roundVertices(shape.vertices)))
         draw.selectFeature(FEATURE_ID)
+      } else {
+        add(shape)
       }
     }
     shown = shape
@@ -209,6 +238,8 @@ export function createShapeHandles(
   return {
     update,
     restore,
+    /** True when the shape could not be shown with handles. */
+    isRefused: () => refused,
     dispose: () => {
       disposed = true
       stop()

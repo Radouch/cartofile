@@ -6,8 +6,7 @@ import {
 import type { Feature, Geometry } from 'geojson'
 
 import { EDIT_RENDER_KEY, type Coordinates, type RenderedEditableCollection } from '../editing/featureData'
-import { linkableFeatureId } from '../mapUrl'
-import type { Bounds, ShapeKind } from '../editing/geometry'
+import { nearestPosition, shapeGeometry, type Bounds, type ShapeKind } from '../editing/geometry'
 import {
   supportsLayerOpacity,
   type FeatureScreenPositionV1,
@@ -30,7 +29,7 @@ import {
   type FeatureImageAssetV1,
 } from './featureStyle'
 import {
-  addFeatureSelectionStyle, createSelectionMark, findSelectionGeometry, selectionPointLayerIds, SELECTION_SOURCE_ID,
+  addFeatureSelectionStyle, createSelectionMark, resolveSelection, selectionPointLayerIds, SELECTION_SOURCE_ID,
 } from './featureSelectionStyle'
 import {
   POLAR_NO_DATA_FILL_LAYER_ID,
@@ -66,6 +65,8 @@ export interface ViewportControllerCallbacks {
   onFeatureChoices?(selections: readonly FeatureSelectionV1[], position: FeatureScreenPositionV1): void
   onFeatureClear?(): void
   onFeaturePosition?(position: FeatureScreenPositionV1): void
+  /** Reports the highlighted selection again once its exact geometry and id were found in the source data. */
+  onFeatureResolve?(selection: FeatureSelectionV1, resolved: FeatureSelectionV1): void
   onMapPoint?(coordinates: Coordinates): boolean
   /** Reports the new position while the edited point's marker is dragged or nudged with arrow keys. */
   onEditMove?(coordinates: Coordinates): void
@@ -229,7 +230,7 @@ export function createViewportController({
   let overlayData: unknown
   const shapeHandles = createShapeHandles(viewport, (vertices, final) => {
     if (!disposed) callbacks.onShapeChange?.(vertices, final)
-  })
+  }, () => syncOverlay())
   const lastEditableData = new WeakMap<GeoJSONSource, RenderedEditableCollection>()
   const projectionZooms: Partial<Record<MapProjection, number>> = {
     [initialView.projection]: initialView.zoom,
@@ -257,7 +258,7 @@ export function createViewportController({
   }
 
   const reportFeaturePosition = () => {
-    const anchor = selectedFeature?.anchor ?? choicesAnchor
+    const anchor = selectionHighlight?.anchor ?? selectedFeature?.anchor ?? choicesAnchor
     if (!anchor) return
     callbacks.onFeaturePosition?.(projectFeatureAnchor(viewport, anchor))
   }
@@ -413,6 +414,8 @@ export function createViewportController({
     zoomToFeature(selection, select, pointZoom) {
       if (disposed) return
       if (select) reportFeatureSelect(selection)
+      // The list this feature was chosen from stays within reach of the zoomed map.
+      else if (choicesAnchor) choicesAnchor = selection.anchor
       zoomToFeature(viewport, selection, pointZoom)
       reportFeaturePosition()
     },
@@ -425,17 +428,22 @@ export function createViewportController({
     setSelectionHighlight(selection) {
       if (disposed || selection === selectionHighlight) return
       selectionHighlight = selection
-      fullSelectionGeometry = undefined
+      fullSelectionGeometry = selection?.fromSource && isGeometry(selection.geometry) ? selection.geometry : undefined
       syncSelectionHighlight()
       if (!selection) return
+      reportFeaturePosition()
+      if (selection.fromSource) return
       const layer = currentComposition.features?.find(({ id }) => id === selection.layerId)
       const source = layer && viewport.getSource<GeoJSONSource>(getFeatureSourceId(layer.source.id))
       // Any in-flight lookup for an earlier selection must not restore a mark after it was closed.
       if (source?.type === 'geojson' && typeof source.getData === 'function') {
         void source.getData().then((data) => {
           if (disposed || selectionHighlight !== selection) return
-          fullSelectionGeometry = findSelectionGeometry(data, selection)
+          const resolved = resolveSelection(data, selection)
+          if (!resolved) return
+          fullSelectionGeometry = isGeometry(resolved.geometry) ? resolved.geometry : undefined
           syncSelectionHighlight()
+          callbacks.onFeatureResolve?.(selection, resolved)
         }).catch(() => { /* Keep the rendered geometry if source data is unavailable. */ })
       }
     },
@@ -568,6 +576,10 @@ export function createViewportController({
     if (highlight) add(highlight.type === 'Point' || highlight.type === 'MultiPoint' ? 'hint-point' : 'hint', highlight)
     if (!visuals) return features
     if (visuals.selectedShape) add(visuals.selectedShape.tone === 'danger' ? 'danger' : 'halo', visuals.selectedShape.geometry)
+    // The editor hides the feature being edited, so a shape without handles must be drawn here.
+    if (visuals.shape && shapeHandles.isRefused()) {
+      add('draw-line', shapeGeometry(visuals.shape.kind, visuals.shape.vertices), visuals.shape.color)
+    }
     if (visuals.originalShape) add('original', visuals.originalShape)
     if (visuals.original && visuals.position &&
         (visuals.original[0] !== visuals.position[0] || visuals.original[1] !== visuals.position[1])) {
@@ -927,7 +939,10 @@ function collectFeatureCandidates(
     if (seen.has(key)) continue
     seen.add(key)
     candidates.push({
-      selection: { layerId: group.logicalLayerId, featureId, linkId: properties[EDIT_RENDER_KEY] === undefined ? linkableFeatureId(feature.id) : undefined, properties, geometry: feature.geometry, anchor },
+      selection: {
+        layerId: group.logicalLayerId, featureId, properties, geometry: feature.geometry,
+        anchor: nearestPosition(feature.geometry, anchor) ?? anchor,
+      },
       priority: getFeatureGeometryPriority(feature),
       order: candidates.length,
     })
@@ -963,6 +978,15 @@ function projectFeatureAnchor(
   anchor: readonly [longitude: number, latitude: number],
 ): FeatureScreenPositionV1 {
   const point = map.project([anchor[0], anchor[1]])
+  const width = map.getCanvas().clientWidth
+  if (width > 0 && (point.x < 0 || point.x > width)) {
+    // Moving the map can bring another copy of the world into view.
+    const copy = anchor[0] + 360 * Math.round((map.getCenter().lng - anchor[0]) / 360)
+    if (copy !== anchor[0]) {
+      const visible = map.project([copy, anchor[1]])
+      return { x: visible.x, y: visible.y }
+    }
+  }
   return { x: point.x, y: point.y }
 }
 

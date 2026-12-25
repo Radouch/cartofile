@@ -283,6 +283,9 @@ function initializeIfVisible(): void {
       onFeaturePosition(pane, position) {
         if (selectedPane.value === pane) selectedFeaturePosition.value = position
       },
+      onFeatureResolve(pane, selection, resolved) {
+        if (selectedPane.value === pane && selectedFeature.value === selection) selectedFeature.value = resolved
+      },
     },
   })
   syncPolarNoDataDescription()

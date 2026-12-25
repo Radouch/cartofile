@@ -277,8 +277,12 @@ export async function loadFeatureEditor(
   function setVertices(next: readonly Coordinates[], final = true): boolean {
     if (!canChangeShape()) return false
     const normalized: Coordinates[] = []
-    for (const vertex of next) {
-      const position = normalizePosition(vertex)
+    const current = vertices.value
+    const added = next.length - current.length
+    for (const [index, vertex] of next.entries()) {
+      // A vertex nobody moved keeps its exact coordinates, although the map hands it back rounded.
+      const position = [current[index], current[index - added]].find((kept) => kept &&
+        Math.abs(kept[0] - vertex[0]) <= 1e-9 && Math.abs(kept[1] - vertex[1]) <= 1e-9) ?? normalizePosition(vertex)
       if (!position) return false
       normalized.push(position)
     }

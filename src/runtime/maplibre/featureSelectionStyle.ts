@@ -2,7 +2,8 @@ import type { Feature, Geometry } from 'geojson'
 import type { CircleLayerSpecification, LineLayerSpecification, StyleSpecification } from 'maplibre-gl'
 
 import { EDIT_RENDER_KEY, matchingRule } from '../editing/featureData'
-import { geometryKind } from '../editing/geometry'
+import { geometryKind, nearestPosition } from '../editing/geometry'
+import { linkableFeatureId } from '../mapUrl'
 import type { FeatureSelectionV1, ResolvedFeatureLayerV2 } from '../types'
 
 export const SELECTION_SOURCE_ID = 'cartofile-selection'
@@ -94,23 +95,59 @@ export function createSelectionMark(
   }
 }
 
-/** Queries can return just the piece of a feature in a vector tile. Recover the full GeoJSON shape. */
-export function findSelectionGeometry(data: GeoJSON.GeoJSON, selection: FeatureSelectionV1): Geometry | undefined {
+/**
+ * Finds the feature of the source data that a selection stands for. A clicked feature comes from a map tile: its
+ * geometry is clipped and less precise, and MapLibre keeps only numeric ids, so a text id arrives as another number.
+ * The properties therefore decide, and the reported id only tells apart features with the same properties.
+ */
+export function findSelectionFeature(data: GeoJSON.GeoJSON, selection: FeatureSelectionV1): Feature | undefined {
   const features = data.type === 'FeatureCollection' ? data.features : data.type === 'Feature' ? [data] : []
   const kind = geometryKind(selection.geometry as Geometry)
-  const candidates = features.filter((feature) => {
-    if (geometryKind(feature.geometry) !== kind) return false
-    const editKey = feature.properties?.[EDIT_RENDER_KEY]
-    if (editKey != null && String(editKey) === selection.featureId) return true
-    if (selection.linkId !== undefined) return feature.id != null && String(feature.id) === selection.linkId
-    const props = feature.properties ?? {}
-    const keys = Object.keys(props)
-    return keys.length === Object.keys(selection.properties).length && keys.every((key) => {
-      const value: unknown = props[key]
-      const selected = selection.properties[key]
-      return value === selected || (value !== null && typeof value === 'object' &&
-        JSON.stringify(value) === (typeof selected === 'string' ? selected : JSON.stringify(selected)))
-    })
+  const sameKind = features.filter((feature) => geometryKind(feature.geometry) === kind)
+  const only = (candidates: readonly Feature[]) => candidates.length === 1 ? candidates[0] : undefined
+
+  const edited = sameKind.filter((feature) => {
+    const editKey: unknown = feature.properties?.[EDIT_RENDER_KEY]
+    return editKey != null && String(editKey) === selection.featureId
   })
-  return candidates.length === 1 ? candidates[0]?.geometry : undefined
+  if (edited.length) return only(edited)
+  const hasId = (id: string) => (feature: Feature) => feature.id != null && String(feature.id) === id
+  if (selection.linkId !== undefined) return only(sameKind.filter(hasId(selection.linkId)))
+
+  const matching = sameKind.filter((feature) => sameProperties(feature.properties ?? {}, selection.properties))
+  if (matching.length) return only(matching) ?? only(matching.filter(hasId(selection.featureId)))
+  // The reported id can be trusted alone only when no feature has an id that MapLibre changes.
+  return features.every(({ id }) => id == null || String(Number(id)) === String(id))
+    ? only(sameKind.filter(hasId(selection.featureId)))
+    : undefined
+}
+
+/** Map tiles leave out empty properties and turn lists and objects into JSON text. */
+function sameProperties(source: Readonly<Record<string, unknown>>, rendered: Readonly<Record<string, unknown>>): boolean {
+  const filled = (properties: Readonly<Record<string, unknown>>) =>
+    Object.keys(properties).filter((key) => properties[key] !== null && properties[key] !== undefined)
+  const keys = filled(source)
+  return keys.length === filled(rendered).length && keys.every((key) => {
+    const value = source[key]
+    const selected = rendered[key]
+    return value === selected || (typeof value === 'object' &&
+      JSON.stringify(value) === (typeof selected === 'string' ? selected : JSON.stringify(selected)))
+  })
+}
+
+/** Completes a selection with the exact geometry, a place on it for the popup, and an id that works in a link. */
+export function resolveSelection(data: GeoJSON.GeoJSON, selection: FeatureSelectionV1): FeatureSelectionV1 | undefined {
+  const feature = findSelectionFeature(data, selection)
+  if (!feature) return undefined
+  const features = data.type === 'FeatureCollection' ? data.features : [feature]
+  const id = linkableFeatureId(feature.id)
+  const unique = id !== undefined && features.filter((other) => linkableFeatureId(other.id) === id).length === 1
+  const linkId = selection.linkId ?? (unique && feature.properties?.[EDIT_RENDER_KEY] === undefined ? id : undefined)
+  return {
+    ...selection,
+    linkId,
+    geometry: feature.geometry,
+    anchor: nearestPosition(feature.geometry, selection.anchor) ?? selection.anchor,
+    fromSource: true,
+  }
 }

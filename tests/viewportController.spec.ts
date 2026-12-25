@@ -691,4 +691,57 @@ describe('viewport controller', () => {
 
     controller.dispose()
   })
+
+  it('anchors a clicked feature to its exact place in the source and reports its text id', async () => {
+    const onFeatureSelect = vi.fn()
+    const onFeatureResolve = vi.fn()
+    const onFeaturePosition = vi.fn()
+    const controller = createViewportController({
+      container: document.createElement('div'),
+      initialView: { center: [12, 49], zoom: 2, projection: 'mercator' },
+      interactionMode: 'direct',
+      accessibleName: 'Configured map',
+      layers: { layers, features: [featureLayer] },
+      interactive: true,
+      featureInteractive: true,
+      callbacks: { onReady: vi.fn(), onWarning: vi.fn(), onFatal: vi.fn(), onFeatureSelect, onFeatureResolve, onFeaturePosition },
+    })
+    const map = mapInstances[0]
+    if (!map) throw new Error('Expected a MapLibre instance')
+    const source = {
+      type: 'geojson',
+      setData: vi.fn(async () => {}),
+      getData: async () => ({
+        type: 'FeatureCollection',
+        features: [{ type: 'Feature', id: 'camp-1', properties: { title: '0' }, geometry: { type: 'Point', coordinates: [11.9365, 49.1435] } }],
+      }),
+    }
+    const easeTo = vi.fn()
+    Object.assign(map, { getSource: () => source, getLayer: () => undefined, getImage: () => undefined, easeTo })
+    const rendered = createRenderedFeature('Point', '0', 'feature-features-point')
+    rendered.geometry = { type: 'Point', coordinates: [11.93, 49.14] }
+    rendered.layer = { id: map.style && (map.style as unknown as { layers: { id: string }[] }).layers.find(({ id }) => id.includes('point'))!.id } as never
+    map.queryRenderedFeatures.mockReturnValue([rendered])
+
+    map.emit('click', { point: { x: 100, y: 50 }, lngLat: { lng: 12, lat: 49 } })
+    const selection = onFeatureSelect.mock.calls[0]![0]
+    expect(selection).toMatchObject({ anchor: [11.93, 49.14] })
+    expect(selection.linkId).toBeUndefined()
+
+    controller.setSelectionHighlight(selection)
+    await vi.waitFor(() => expect(onFeatureResolve).toHaveBeenCalledOnce())
+    const resolved = onFeatureResolve.mock.calls[0]![1]
+    expect(onFeatureResolve.mock.calls[0]![0]).toBe(selection)
+    expect(resolved).toMatchObject({ linkId: 'camp-1', anchor: [11.9365, 49.1435], fromSource: true })
+
+    controller.setSelectionHighlight(resolved)
+    controller.zoomToFeature(resolved)
+    expect(easeTo).toHaveBeenCalledWith(expect.objectContaining({ center: [11.9365, 49.1435] }))
+    map.emit('move')
+    expect(onFeaturePosition).toHaveBeenLastCalledWith({ x: 11.9365, y: 49.1435 })
+    // A selection that already came from the source is not looked up again.
+    await Promise.resolve()
+    expect(onFeatureResolve).toHaveBeenCalledOnce()
+    controller.dispose()
+  })
 })

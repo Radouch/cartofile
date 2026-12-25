@@ -173,3 +173,63 @@ function segmentsTouch(a: Coordinates, b: Coordinates, c: Coordinates, d: Coordi
   return d1 === 0 && onSegment(c, d, a) || d2 === 0 && onSegment(c, d, b) ||
     d3 === 0 && onSegment(a, b, c) || d4 === 0 && onSegment(a, b, d)
 }
+
+/**
+ * The place on a geometry closest to the given one: the point itself, a place on a line, or on the edge of an area.
+ * A place inside an area is returned as it is. The result stays in the same copy of the world as the given place.
+ */
+export function nearestPosition(geometry: Geometry, [lng, lat]: Readonly<Coordinates>): Coordinates | undefined {
+  const world = 360 * Math.round(lng / 360)
+  // A degree of longitude is shorter away from the equator.
+  const scale = Math.max(0.01, Math.cos(lat * RADIANS))
+  let best: Coordinates | undefined
+  let bestDistance = Infinity
+  const consider = (position: Coordinates, offset: number) => {
+    const distance = Math.hypot((position[0] + offset - lng) * scale, position[1] - lat)
+    // An empty geometry has no distance at all.
+    if (!(distance < bestDistance)) return
+    bestDistance = distance
+    best = [position[0] + offset, position[1]]
+  }
+  const path = (positions: readonly Position[], offset: number) => {
+    const local = lng - offset
+    positions.forEach(([x, y], index) => {
+      const [nextX, nextY] = positions[index + 1] ?? [x, y]
+      const dx = (nextX! - x!) * scale
+      const dy = nextY! - y!
+      const length = dx * dx + dy * dy
+      const along = length ? Math.min(1, Math.max(0, ((local - x!) * scale * dx + (lat - y!) * dy) / length)) : 0
+      consider([x! + (nextX! - x!) * along, y! + dy * along], offset)
+    })
+  }
+  const visit = (part: Geometry, offset: number): void => {
+    switch (part.type) {
+      case 'Point': return path([part.coordinates], offset)
+      case 'MultiPoint': return part.coordinates.forEach((position) => path([position], offset))
+      case 'LineString': return path(part.coordinates, offset)
+      case 'MultiLineString': return part.coordinates.forEach((line) => path(line, offset))
+      case 'Polygon':
+        if (insideRings(part.coordinates, lng - offset, lat)) consider([lng - offset, lat], offset)
+        return part.coordinates.forEach((ring) => path(ring, offset))
+      case 'MultiPolygon':
+        return part.coordinates.forEach((coordinates) => visit({ type: 'Polygon', coordinates }, offset))
+      case 'GeometryCollection': return part.geometries.forEach((item) => visit(item, offset))
+    }
+  }
+  // Longitudes just past the antimeridian can belong to the neighbouring copy.
+  for (const offset of [world, world - 360, world + 360]) visit(geometry, offset)
+  return best
+}
+
+/** Even-odd test, so a place in a hole is outside. */
+function insideRings(rings: readonly Position[][], lng: number, lat: number): boolean {
+  let inside = false
+  for (const ring of rings) {
+    for (let index = 0, previous = ring.length - 1; index < ring.length; previous = index, index += 1) {
+      const [x1, y1] = ring[index]!
+      const [x2, y2] = ring[previous]!
+      if (y1! > lat !== y2! > lat && lng < (x2! - x1!) * (lat - y1!) / (y2! - y1!) + x1!) inside = !inside
+    }
+  }
+  return inside
+}

@@ -4,6 +4,7 @@ import { applyFeatureChange, featureKey, layerChoices } from '@/runtime/editing/
 import { loadFeatureEditor } from '@/runtime/editing/featureEditor'
 import {
   isShapeEditable,
+  nearestPosition,
   pathLength,
   ringArea,
   ringCrossesItself,
@@ -87,7 +88,45 @@ describe('line and area geometry', () => {
   })
 })
 
+describe('the nearest place on a geometry', () => {
+  const square = { type: 'Polygon' as const, coordinates: [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]] }
+
+  it('uses the point itself, a place on a line, and the edge of an area or its hole', () => {
+    expect(nearestPosition({ type: 'Point', coordinates: [1, 2] }, [1.5, 2.5])).toEqual([1, 2])
+    expect(nearestPosition({ type: 'MultiPoint', coordinates: [[1, 2], [5, 5]] }, [4, 4])).toEqual([5, 5])
+    expect(nearestPosition({ type: 'LineString', coordinates: [[0, 0], [10, 0]] }, [4, 1])).toEqual([4, 0])
+    expect(nearestPosition(square, [2, 3])).toEqual([2, 3])
+    expect(nearestPosition(square, [12, 0])).toEqual([10, 0])
+    expect(nearestPosition(square, [5, 4.5])).toEqual([5, 4])
+    expect(nearestPosition({ type: 'Point', coordinates: [] }, [1, 1])).toBeUndefined()
+  })
+
+  it('stays in the clicked copy of the world, also across the antimeridian', () => {
+    expect(nearestPosition({ type: 'Point', coordinates: [10, 5] }, [370.1, 5])).toEqual([370, 5])
+    expect(nearestPosition({ type: 'Point', coordinates: [-179, 5] }, [179.5, 5])).toEqual([181, 5])
+  })
+})
+
 describe('line and area editing', () => {
+  it('keeps the exact coordinates of vertices nobody moved', async () => {
+    const long: [number, number][] = [[-91.82596206665039, 74.71716794485988], [-95.50015551249186, 74.27826594703633], [-98.38333333333333, 70.0833333]]
+    const editor = await loadFeatureEditor([routes], {
+      intent: 'local',
+      loadSourceData: async () => ({
+        type: 'FeatureCollection',
+        features: [{ type: 'Feature', id: 'route', properties: { category: 'route' }, geometry: { type: 'LineString', coordinates: long } }],
+      }),
+      submit: vi.fn(),
+    }, new AbortController().signal, () => {})
+    editor.begin('update', 'routes', featureKey('route'))
+    const rounded = long.map(([lng, lat]) => [Number(lng.toFixed(9)), Number(lat.toFixed(9))] as [number, number])
+    editor.setVertices(rounded)
+    expect(editor.shapeChanged.value).toBe(false)
+    expect(editor.canUndoStep.value).toBe(false)
+    editor.setVertices([rounded[0]!, [-94, 74], ...rounded.slice(1)])
+    expect(editor.vertices.value).toEqual([long[0], [-94, 74], long[1], long[2]])
+  })
+
   it('finds lines, areas and multi-part areas, and offers each kind of addition', async () => {
     const { editor } = await setup()
     expect(editor.targets.value.map(({ key, kind }) => [JSON.parse(key)[1], kind])).toEqual([
