@@ -197,6 +197,17 @@
             }
           ]
         },
+        "graticule": {
+          "oneOf": [
+            { "type": "boolean" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["initiallyVisible"],
+              "properties": { "initiallyVisible": { "type": "boolean" } }
+            }
+          ]
+        },
         "swipe": {
           "type": "object",
           "additionalProperties": false,

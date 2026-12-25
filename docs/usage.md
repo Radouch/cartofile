@@ -34,7 +34,7 @@ you type.
 
 Enable `data-map-sync-url` on a standalone map, or pass `syncUrl: true` to `createMap`. Enable it on at most
 one map per page; other maps leave the host URL alone. Copy the address from the browser to share the center,
-zoom, projection, base map and visible layers. To share an open feature, give it a stable, unique top-level
+zoom, projection, base map, visible layers and grid. To share an open feature, give it a stable, unique top-level
 GeoJSON `id`. Closing the popup removes that feature from the URL.
 
 The URL changes in place, without adding browser history entries; other query parameters are preserved. Layer

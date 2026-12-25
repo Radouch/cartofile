@@ -189,7 +189,8 @@ defineExpose({ addPoint, handleMapPoint, setPointer, finish })
 <template>
   <button
     ref="trigger"
-    class="map-swipe-toggle"
+    class="map-swipe-toggle map-tool-toggle"
+    :title="t('measure.title')"
     :class="{ 'is-active': open }"
     type="button"
     :disabled="disabled"

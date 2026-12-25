@@ -54,6 +54,8 @@ export interface CreateSwipeControllerOptions {
   secondaryFeatureInteractive?: boolean
   /** How many pixels around a click or tap count as hitting a feature. */
   clickTolerance?: number
+  /** Whether the grid is shown at first. Without a value there is no grid. */
+  graticule?: boolean
   getEditableData?(sourceId: string): RenderedEditableCollection | undefined
   callbacks: SwipeControllerCallbacks
 }
@@ -80,6 +82,7 @@ export interface SwipeController {
   refreshEditableData(): void
   setEditVisuals(visuals?: EditVisuals): void
   setMeasurement(visuals?: MeasurementVisuals): void
+  setGraticule(visible: boolean): void
   setPlacing(placing: boolean): void
   setPadding(padding: {
     readonly top?: number
@@ -107,6 +110,7 @@ export function createSwipeController({
   primaryFeatureInteractive = false,
   secondaryFeatureInteractive = false,
   clickTolerance,
+  graticule,
   getEditableData,
   callbacks,
 }: CreateSwipeControllerOptions): SwipeController {
@@ -246,6 +250,7 @@ export function createSwipeController({
         initialView: secondaryInitialView,
         interactionMode,
         ...(clickTolerance === undefined ? {} : { clickTolerance }),
+        ...(graticule === undefined ? {} : { graticule }),
         accessibleName,
         locale,
         layers,
@@ -269,6 +274,7 @@ export function createSwipeController({
       initialView,
       interactionMode,
       ...(clickTolerance === undefined ? {} : { clickTolerance }),
+      ...(graticule === undefined ? {} : { graticule }),
       accessibleName,
       locale,
       layers: primaryLayers,
@@ -377,6 +383,12 @@ export function createSwipeController({
       primary?.setMeasurement(visuals)
       secondary?.setMeasurement(visuals)
     },
+    setGraticule(visible) {
+      if (disposed || graticule === undefined) return
+      graticule = visible
+      primary?.setGraticule(visible)
+      secondary?.setGraticule(visible)
+    },
     setPlacing(placing) {
       if (disposed) return
       primary?.setPlacing(placing)
@@ -445,6 +457,7 @@ function createEmptyController(): SwipeController {
     refreshEditableData() {},
     setEditVisuals() {},
     setMeasurement() {},
+    setGraticule() {},
     setPlacing() {},
     setPadding() {},
     showPoint() {},

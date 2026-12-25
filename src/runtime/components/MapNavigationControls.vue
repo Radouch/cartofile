@@ -146,7 +146,8 @@ defineExpose({
       v-if="swipeEnabled"
       ref="swipeButton"
       type="button"
-      class="map-swipe-toggle"
+      class="map-swipe-toggle map-tool-toggle"
+      :title="localization.translate('swipe.button')"
       :class="{ 'is-active': swipeActive }"
       data-map-swipe-toggle
       :aria-expanded="swipeAllowLayerSelection ? Boolean(swipePanelOpen) : undefined"

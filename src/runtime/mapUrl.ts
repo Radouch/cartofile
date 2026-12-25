@@ -18,9 +18,11 @@ export interface MapUrlState {
   view?: InitialView
   feature?: LinkedFeature
   layers?: LinkedLayers
+  /** Whether the grid is shown, when it differs from the presentation profile. */
+  grid?: boolean
 }
 
-const keys = { view: 'cf-view', feature: 'cf-feature', layers: 'cf-layers' } as const
+const keys = { view: 'cf-view', feature: 'cf-feature', layers: 'cf-layers', grid: 'cf-grid' } as const
 const validId = (id: unknown): id is string =>
   typeof id === 'string' && id.trim().length > 0 && id.length <= 256
 const idList = (ids: unknown): ids is string[] => Array.isArray(ids) && ids.every(validId)
@@ -51,7 +53,8 @@ export function readMapUrl(url: URL): MapUrlState {
   const feature = validId(layerId) && validId(id) ? { layerId, id, anchor: coordinates(x, y) } : undefined
   const [base, overlays, features] = readTuple(url, keys.layers)
   const layers = validId(base) && idList(overlays) && idList(features) ? { base, overlays, features } : undefined
-  return { view, feature, layers }
+  const grid = url.searchParams.get(keys.grid)
+  return { view, feature, layers, grid: grid === 'on' ? true : grid === 'off' ? false : undefined }
 }
 
 const round = (n: number, digits = 6) => Number(n.toFixed(digits))
@@ -59,7 +62,7 @@ function encodeCoordinates([lng, lat]: InitialView['center'], maxLat = 90): [num
   return [round(((lng + 180) % 360 + 360) % 360 - 180), Math.max(-maxLat, Math.min(maxLat, round(lat)))]
 }
 
-export function writeMapUrl(url: URL, { view, feature, layers }: MapUrlState): URL {
+export function writeMapUrl(url: URL, { view, feature, layers, grid }: MapUrlState): URL {
   const copy = new URL(url)
   const put = (name: string, value: unknown[] | undefined) => {
     if (!value) copy.searchParams.delete(name)
@@ -71,6 +74,8 @@ export function writeMapUrl(url: URL, { view, feature, layers }: MapUrlState): U
   ])
   put(keys.feature, feature && [feature.layerId, feature.id, ...(feature.anchor ? encodeCoordinates(feature.anchor) : [])])
   put(keys.layers, layers && [layers.base, layers.overlays, layers.features])
+  if (grid === undefined) copy.searchParams.delete(keys.grid)
+  else copy.searchParams.set(keys.grid, grid ? 'on' : 'off')
   return copy
 }
 

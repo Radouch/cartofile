@@ -359,6 +359,10 @@ Set `"measurement": true` inside the presentation profile's `widgets` object to 
 
 Set `widgets.search` to `{}` to search configured feature layers, including hidden layers and features outside the current view. With multiple feature layers, the search panel offers an optional layer filter; it searches all layers by default. Selecting a result turns on its layer and opens its popup. To enable geographic search, set `widgets.search.photonEndpoint` to a Photon search endpoint. Only an explicit geographic search sends the query to that service. Set `widgets.search.pointZoom` (0–22) to frame point results at a specific zoom, even if the viewer is already zoomed in. This does not change automatic fitting of lines or areas, or the zoom button in a feature popup. The standalone example uses the [public Photon demo](https://github.com/komoot/photon#demo-server), which permits moderate traffic and offers no availability guarantee.
 
+### Grid of meridians and parallels
+
+Set `"graticule": true` inside `widgets` to offer a **Grid** button. The grid is off at first; use `{ "initiallyVisible": true }` to start with it on. The spacing follows the zoom, from 30 degrees to one second of arc, and the lines are labelled. They need no data file, lie under the thematic features and do not react to clicks. On the globe the grid ends at 85° north and south, like the base maps. A shared view keeps the grid as the reader set it.
+
 ### Choosing measurement tools, swipe choices and the layer control
 
 A profile can use the following settings together (the IDs below come from the example map):

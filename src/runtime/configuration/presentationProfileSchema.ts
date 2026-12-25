@@ -251,6 +251,13 @@ export const presentationProfileSchema = {
               properties: { tools: { type: 'array', uniqueItems: true, minItems: 1, items: { enum: ['position', 'distance', 'area'] } } } },
           ],
         },
+        graticule: {
+          oneOf: [
+            { type: 'boolean' },
+            { type: 'object', additionalProperties: false, required: ['initiallyVisible'],
+              properties: { initiallyVisible: { type: 'boolean' } } },
+          ],
+        },
         swipe: swipeWidgetSchema,
       },
     },
