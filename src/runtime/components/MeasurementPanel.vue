@@ -1,21 +1,31 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
-import type { Geometry } from 'geojson'
 import { roundCoordinate, type Coordinates } from '../editing/featureData'
-import { pathLength, ringArea, ringCrossesItself, shapeGeometry } from '../editing/geometry'
+import { distanceInMeters, greatCircle, pathLength, ringArea, ringCrossesItself, samePosition } from '../editing/geometry'
 import { useLocalization } from '../localization/locale'
+import type { MeasuredSegment, MeasurementVisuals } from '../maplibre/viewportController'
 import MapControlIcon from './MapControlIcon.vue'
 
-import type { MeasurementTool as Mode } from '../types'
+import type { FeatureScreenPositionV1, MeasurementTool as Mode } from '../types'
 
-const props = defineProps<{ getCenter: () => Coordinates | undefined; tools?: readonly Mode[]; disabled?: boolean }>()
+const props = defineProps<{
+  getCenter: () => Coordinates | undefined
+  /** Where a place is on the screen, to recognize a click on the last point. */
+  project?: (coordinates: Coordinates) => FeatureScreenPositionV1 | undefined
+  tools?: readonly Mode[]
+  disabled?: boolean
+}>()
 const modes = computed<readonly Mode[]>(() => props.tools ?? ['position', 'distance', 'area'])
-const emit = defineEmits<{ active: [boolean]; draw: [Geometry | undefined]; go: [Coordinates] }>()
+const emit = defineEmits<{ active: [boolean]; draw: [MeasurementVisuals | undefined]; go: [Coordinates] }>()
 const locale = useLocalization()
 const t = computed(() => locale.value.translate)
 const mode = ref<Mode>(modes.value[0]!)
 const open = ref(false)
 const points = ref<Coordinates[]>([])
+/** The place under the mouse, which the unfinished route follows. */
+const pointer = ref<Coordinates>()
+/** A finished route stays on the map. The next click starts a new one. */
+const finished = ref(false)
 const latitude = ref('')
 const longitude = ref('')
 const panelId = useId()
@@ -34,8 +44,31 @@ const result = computed(() => {
     return point ? [dms(point[1], 'N', 'S'), dms(point[0], 'E', 'W')].join(', ') : ''
   }
   if (points.value.length < (mode.value === 'area' ? 3 : 2)) return ''
-  const value = mode.value === 'area' ? ringArea(points.value) : pathLength(points.value)
+  return format(mode.value === 'area' ? ringArea(points.value) : pathLength(points.value))
+})
+
+function format(value: number) {
   return new Intl.NumberFormat(locale.value.effectiveLocale, { maximumSignificantDigits: 6 }).format(value / units.value[unit.value]!) + ' ' + unit.value
+}
+
+/** Labels on the map are read at a glance, so they have fewer decimals than the result. */
+function formatSegment(from: Coordinates, to: Coordinates) {
+  const value = distanceInMeters(from, to) / units.value[unit.value]!
+  const maximumFractionDigits = value >= 100 ? 1 : value >= 10 ? 2 : 3
+  return new Intl.NumberFormat(locale.value.effectiveLocale, { maximumFractionDigits }).format(value) + ' ' + unit.value
+}
+function measureSegment(from: Coordinates, to: Coordinates): MeasuredSegment {
+  return { path: greatCircle(from, to), label: formatSegment(from, to) }
+}
+const segments = computed(() => mode.value === 'distance'
+  ? points.value.slice(1).map((point, index) => measureSegment(points.value[index]!, point))
+  : [])
+const live = computed(() => {
+  const last = points.value.at(-1)
+  if (mode.value !== 'distance' || finished.value || !last || !pointer.value) return
+  const next = continueFrom(last, pointer.value)
+  if (samePosition(last, next)) return
+  return { ...measureSegment(last, next), total: format(pathLength([...points.value, next])) }
 })
 
 function dms(value: number, positive: string, negative: string) {
@@ -64,6 +97,7 @@ const entered = computed<Coordinates | undefined>(() => {
 
 function clear() {
   points.value = []
+  finished.value = false
   latitude.value = ''
   longitude.value = ''
 }
@@ -79,17 +113,51 @@ function toggle() {
   clear()
   if (!open.value) trigger.value?.focus()
 }
+function wrap(lng: number) {
+  return ((lng + 180) % 360 + 360) % 360 - 180
+}
+/** The same place with a longitude next to the previous point, also across the antimeridian. */
+function continueFrom(previous: Coordinates, [lng, lat]: Coordinates): Coordinates {
+  const wrapped = wrap(lng)
+  return [wrapped + 360 * Math.round((previous[0] - wrapped) / 360), lat]
+}
+function isNear(left: Coordinates, right: Coordinates) {
+  const a = props.project?.(left)
+  const b = props.project?.(right)
+  return a && b ? Math.hypot(a.x - b.x, a.y - b.y) <= 6 : samePosition(left, right)
+}
+/** Takes a click on the map. The second click of a double click lands on the last point and ends the route. */
+function handleMapPoint(coordinates: Coordinates) {
+  if (!open.value) return false
+  const last = points.value.at(-1)
+  if (mode.value !== 'distance' || finished.value || !last) return addPoint(coordinates)
+  const next = continueFrom(last, coordinates)
+  if (isNear(last, next)) finish()
+  else addPoint(next)
+  return true
+}
+function finish() {
+  if (open.value && mode.value === 'distance' && points.value.length > 1) finished.value = true
+}
+function setPointer(coordinates: Coordinates | undefined) {
+  pointer.value = open.value ? coordinates : undefined
+}
+function undo() {
+  finished.value = false
+  points.value.pop()
+}
 function addPoint([lng, lat]: Coordinates) {
   if (!open.value) return false
-  const wrapped = ((lng + 180) % 360 + 360) % 360 - 180
+  if (finished.value) clear()
+  const wrapped = wrap(lng)
   if (mode.value === 'position') {
     points.value = [[wrapped, lat]]
     latitude.value = String(roundCoordinate(lat))
     longitude.value = String(roundCoordinate(wrapped))
   } else {
     const previous = points.value.at(-1)
-    const nextLng = previous ? wrapped + 360 * Math.round((previous[0] - wrapped) / 360) : wrapped
-    if (!previous || previous[0] !== nextLng || previous[1] !== lat) points.value.push([nextLng, lat])
+    const next: Coordinates = previous ? continueFrom(previous, [lng, lat]) : [wrapped, lat]
+    if (!previous || !samePosition(previous, next)) points.value.push(next)
   }
   return true
 }
@@ -103,16 +171,19 @@ function go() {
   addPoint(point)
   emit('go', point)
 }
-watch(() => [...points.value], (vertices) => {
-  let geometry: Geometry | undefined
-  if (vertices.length === 1) geometry = { type: 'Point', coordinates: [...vertices[0]!] }
-  else if (vertices.length > 1) geometry = shapeGeometry(mode.value === 'area' && vertices.length >= 3 && !invalid.value ? 'Polygon' : 'LineString', vertices)
-  emit('draw', geometry)
-})
+const visuals = computed<MeasurementVisuals | undefined>(() => points.value.length ? {
+  kind: mode.value === 'position' ? 'Point' : mode.value === 'area' && !invalid.value ? 'Polygon' : 'LineString',
+  vertices: points.value.map((point) => [...point]),
+  segments: mode.value === 'area' && invalid.value
+    ? [{ path: points.value.map((point) => [...point]), label: '' }]
+    : segments.value,
+  ...(live.value ? { live: { path: live.value.path, label: live.value.label } } : {}),
+} : undefined)
+watch(visuals, (next) => emit('draw', next))
 onBeforeUnmount(() => {
   if (open.value) { emit('active', false); emit('draw', undefined) }
 })
-defineExpose({ addPoint })
+defineExpose({ addPoint, handleMapPoint, setPointer, finish })
 </script>
 
 <template>
@@ -149,12 +220,16 @@ defineExpose({ addPoint })
     </fieldset>
 
     <div class="map-measure__body">
-      <p class="map-measure__hint">{{ t(`measure.${mode}Hint`) }}</p>
+      <p class="map-measure__hint">{{ t(finished ? 'measure.finishedHint' : `measure.${mode}Hint`) }}</p>
 
       <div v-if="mode !== 'position' || result" class="map-measure__result" :class="{ 'is-invalid': invalid }">
         <span class="map-measure__result-label">{{ t('measure.result') }}</span>
-        <span v-if="!result" class="map-measure__empty" aria-hidden="true">—</span>
-        <output aria-live="polite">{{ result }}</output>
+        <!-- The value that follows the mouse is only shown. Screen readers get the result of placed points. -->
+        <span v-if="live || !result" class="map-measure__value" aria-hidden="true">{{ live?.total ?? '—' }}</span>
+        <output aria-live="polite" :class="{ 'visually-hidden': live }">{{ result }}</output>
+        <span v-if="mode === 'distance'" class="map-measure__segment" :aria-hidden="live ? 'true' : undefined">
+          {{ t(live ? 'measure.currentSegment' : 'measure.lastSegment') }}: {{ (live ?? segments.at(-1))?.label ?? '—' }}
+        </span>
       </div>
 
       <form v-if="mode === 'position'" class="map-measure__position" @submit.prevent="go">
@@ -172,7 +247,7 @@ defineExpose({ addPoint })
           <button class="map-measure__button" type="button" @click="addCenter">{{ t('measure.center') }}</button>
         </div>
         <div class="map-measure__actions">
-          <button class="map-measure__button map-measure__button--quiet" type="button" :disabled="!points.length" @click="points.pop()">{{ t('measure.undo') }}</button>
+          <button class="map-measure__button map-measure__button--quiet" type="button" :disabled="!points.length" @click="undo">{{ t('measure.undo') }}</button>
           <button class="map-measure__button map-measure__button--quiet" type="button" :disabled="!points.length" @click="clear">{{ t('measure.clear') }}</button>
         </div>
       </template>

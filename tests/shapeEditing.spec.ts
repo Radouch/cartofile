@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { applyFeatureChange, featureKey, layerChoices } from '@/runtime/editing/featureData'
 import { loadFeatureEditor } from '@/runtime/editing/featureEditor'
 import {
+  distanceInMeters,
+  greatCircle,
   isShapeEditable,
   nearestPosition,
   pathLength,
@@ -85,6 +87,24 @@ describe('line and area geometry', () => {
     expect(shapeVertices(polygon)).toEqual([[1, 1], [2, 1], [2, 2]])
     expect(shapeGeometry('Polygon', shapeVertices(polygon))).toEqual(polygon)
     expect(isShapeEditable({ type: 'Polygon', coordinates: [polygon.coordinates[0]!, polygon.coordinates[0]!] })).toBe(false)
+  })
+})
+
+describe('great circles', () => {
+  it('follows the shortest path, with its middle in the middle item', () => {
+    const path = greatCircle([-100, 70], [-50, 70])
+    const middle = path[(path.length - 1) / 2]!
+    expect(middle[0]).toBeCloseTo(-75, 6)
+    expect(middle[1]).toBeGreaterThan(71)
+    expect(pathLength(path)).toBeCloseTo(distanceInMeters([-100, 70], [-50, 70]), 0)
+  })
+
+  it('continues across the antimeridian and copes with equal and opposite places', () => {
+    const lngs = greatCircle([170, 10], [195, 10]).map(([lng]) => lng)
+    expect(lngs.every((lng, index) => index === 0 || lng > lngs[index - 1]!)).toBe(true)
+    expect(lngs.at(-1)).toBe(195)
+    expect(greatCircle([5, 5], [5, 5])).toEqual([[5, 5], [5, 5], [5, 5]])
+    expect(greatCircle([0, 0], [180, 0]).flat().every(Number.isFinite)).toBe(true)
   })
 })
 

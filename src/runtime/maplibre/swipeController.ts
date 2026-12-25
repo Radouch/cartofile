@@ -9,6 +9,7 @@ import type {
 import {
   createViewportController,
   type EditVisuals,
+  type MeasurementVisuals,
   type MapWarning,
   type ViewportCamera,
   type ViewportController,
@@ -35,6 +36,7 @@ export interface SwipeControllerCallbacks {
   onFeaturePosition?(pane: 'left' | 'right', position: FeatureScreenPositionV1): void
   onFeatureResolve?(pane: 'left' | 'right', selection: FeatureSelectionV1, resolved: FeatureSelectionV1): void
   onMapPoint?(coordinates: Coordinates): boolean
+  onMapPointer?(coordinates: Coordinates | undefined): void
   onEditMove?(coordinates: Coordinates): void
   onShapeChange?(vertices: Coordinates[], final: boolean): void
 }
@@ -77,6 +79,7 @@ export interface SwipeController {
   setSelectionHighlight(pane: 'left' | 'right', selection?: FeatureSelectionV1): void
   refreshEditableData(): void
   setEditVisuals(visuals?: EditVisuals): void
+  setMeasurement(visuals?: MeasurementVisuals): void
   setPlacing(placing: boolean): void
   setPadding(padding: {
     readonly top?: number
@@ -112,6 +115,7 @@ export function createSwipeController({
   let readyReported = false
   let currentProjection: MapProjection = initialView.projection
   let lastEditVisuals: EditVisuals | undefined
+  let lastMeasurement: MeasurementVisuals | undefined
   let primary: ViewportController | undefined
   let secondary: ViewportController | undefined
   let attachedSecondaryContainer: HTMLElement | undefined
@@ -180,6 +184,7 @@ export function createSwipeController({
       callbacks.onFeatureResolve?.('left', selection, resolved)
     },
     ...(callbacks.onMapPoint ? { onMapPoint: callbacks.onMapPoint } : {}),
+    ...(callbacks.onMapPointer ? { onMapPointer: callbacks.onMapPointer } : {}),
     ...(callbacks.onEditMove ? { onEditMove: callbacks.onEditMove } : {}),
     ...(callbacks.onShapeChange ? { onShapeChange: callbacks.onShapeChange } : {}),
   }
@@ -252,6 +257,7 @@ export function createSwipeController({
       attachedSecondaryContainer = container
       if (camera) mirrorCamera(secondary, camera)
       if (lastEditVisuals) secondary.setEditVisuals?.(toSecondaryEditVisuals(lastEditVisuals))
+      if (lastMeasurement) secondary.setMeasurement(lastMeasurement)
     } catch (error) {
       callbacks.onWarning({ kind: 'map', message: toMapError(error).message })
     }
@@ -365,6 +371,12 @@ export function createSwipeController({
       primary?.setEditVisuals(visuals)
       secondary?.setEditVisuals(toSecondaryEditVisuals(visuals))
     },
+    setMeasurement(visuals) {
+      if (disposed) return
+      lastMeasurement = visuals
+      primary?.setMeasurement(visuals)
+      secondary?.setMeasurement(visuals)
+    },
     setPlacing(placing) {
       if (disposed) return
       primary?.setPlacing(placing)
@@ -432,6 +444,7 @@ function createEmptyController(): SwipeController {
     setSelectionHighlight() {},
     refreshEditableData() {},
     setEditVisuals() {},
+    setMeasurement() {},
     setPlacing() {},
     setPadding() {},
     showPoint() {},

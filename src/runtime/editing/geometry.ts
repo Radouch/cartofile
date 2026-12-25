@@ -68,6 +68,38 @@ export function distanceInMeters([lng1, lat1]: Coordinates, [lng2, lat2]: Coordi
   return 2 * EARTH_RADIUS * Math.asin(Math.min(1, Math.sqrt(a)))
 }
 
+/**
+ * The shortest path on the sphere between two places, as a line the map can draw. The number of steps is even, so
+ * the middle item is the middle of the path. Longitudes continue past 180 degrees instead of jumping back.
+ */
+export function greatCircle(from: Readonly<Coordinates>, to: Readonly<Coordinates>): Coordinates[] {
+  const start: Coordinates = [from[0], from[1]]
+  const end: Coordinates = [to[0], to[1]]
+  const angle = distanceInMeters(start, end) / EARTH_RADIUS
+  // Opposite places have no single shortest path.
+  if (angle < 1e-9 || Math.PI - angle < 1e-6) {
+    return [start, [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2], end]
+  }
+  const vector = ([lng, lat]: Coordinates) => [
+    Math.cos(lat * RADIANS) * Math.cos(lng * RADIANS), Math.cos(lat * RADIANS) * Math.sin(lng * RADIANS), Math.sin(lat * RADIANS),
+  ] as const
+  const a = vector(start)
+  const b = vector(end)
+  // A quarter of a degree keeps the drawn line within about 15 meters of the curve.
+  const steps = Math.max(2, 2 * Math.ceil(angle / RADIANS * 2))
+  const path: Coordinates[] = [start]
+  for (let step = 1; step < steps; step += 1) {
+    const left = Math.sin(angle * (1 - step / steps)) / Math.sin(angle)
+    const right = Math.sin(angle * step / steps) / Math.sin(angle)
+    const [x, y, z] = [0, 1, 2].map((axis) => a[axis]! * left + b[axis]! * right) as [number, number, number]
+    const previous = path[path.length - 1]![0]
+    const lng = Math.atan2(y, x) / RADIANS
+    path.push([lng + 360 * Math.round((previous - lng) / 360), Math.atan2(z, Math.hypot(x, y)) / RADIANS])
+  }
+  path.push(end)
+  return path
+}
+
 /** The length of a line, or the perimeter of an area when closed is true, in meters. */
 export function pathLength(vertices: readonly Coordinates[], closed = false): number {
   let total = 0

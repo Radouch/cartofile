@@ -1,5 +1,5 @@
 import { createApp, nextTick } from 'vue'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import MeasurementPanel from '@/runtime/components/MeasurementPanel.vue'
 
 it('measures a route across the dateline, converts units, and clears on mode change', async () => {
@@ -49,4 +49,62 @@ it('starts with the first allowed tool and its units', async () => {
   } finally {
     app.unmount()
   }
+})
+
+it('follows the mouse, lists segments, and starts again after a double click', async () => {
+  const host = document.createElement('div')
+  const draw = vi.fn()
+  const app = createApp(MeasurementPanel, {
+    getCenter: () => undefined, tools: ['distance'], onDraw: draw,
+    project: ([lng, lat]: [number, number]) => ({ x: lng * 100, y: lat * 100 }),
+  })
+  const panel = app.mount(host) as InstanceType<typeof MeasurementPanel>
+  const drawn = () => draw.mock.lastCall![0]
+  const output = () => host.querySelector('output')!
+  try {
+    host.querySelector('button')!.click()
+    panel.setPointer([1, 0])
+    await nextTick()
+    expect(draw).not.toHaveBeenCalled()
+
+    panel.handleMapPoint([179, 0])
+    panel.setPointer([-179, 0])
+    await nextTick()
+    // The visible value follows the mouse, while the announced one waits for a placed point.
+    expect(host.querySelector('.map-measure__value')!.textContent).toMatch(/^222.* km$/)
+    expect(output().textContent).toBe('')
+    expect(drawn().live).toMatchObject({ label: '222.4 km' })
+    expect(drawn().live.path.at(-1)).toEqual([181, 0])
+    panel.setPointer(undefined)
+    await nextTick()
+    expect(drawn().live).toBeUndefined()
+
+    panel.handleMapPoint([-179, 0])
+    panel.handleMapPoint([-179, 1])
+    panel.setPointer([-170, 1])
+    await nextTick()
+    expect(drawn().segments.map(({ label }: { label: string }) => label)).toEqual(['222.4 km', '111.2 km'])
+    expect(output().textContent).toMatch(/^333.* km$/)
+
+    // The second click of a double click is a few pixels off.
+    panel.handleMapPoint([-178.97, 1])
+    await nextTick()
+    expect(drawn().live).toBeUndefined()
+    expect(drawn().vertices).toHaveLength(3)
+    expect(output().textContent).toMatch(/^333.* km$/)
+
+    panel.handleMapPoint([10, 10])
+    await nextTick()
+    expect(drawn().vertices).toEqual([[10, 10]])
+
+    panel.handleMapPoint([11, 10])
+    panel.finish()
+    host.querySelector<HTMLButtonElement>('.map-measure__actions button')!.click()
+    await nextTick()
+    expect(drawn().vertices).toEqual([[10, 10]])
+    expect(drawn().live).toBeDefined()
+  } finally {
+    app.unmount()
+  }
+  expect(draw).toHaveBeenLastCalledWith(undefined)
 })
