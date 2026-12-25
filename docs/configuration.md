@@ -186,7 +186,10 @@ against the final feature-definition resource URL and must use HTTP(S).
   visibility and feature order, and the swipe widget may independently select
   feature layers for its right pane.
 - A click or tap selects one feature globally. Single and active swipe views
-  expose one shared popup with Close and Zoom-to-feature actions.
+  expose one shared popup with Close and Zoom-to-feature actions. The popup is
+  anchored to the feature itself and stays next to it after zooming.
+- A repeated popup block shows every item of its list; the popup scrolls when
+  the content is long.
 - Feature hit testing uses an 8 CSS-pixel tolerance around the activation point.
   When overlapping candidates match, point geometries take precedence over line
   geometries, which take precedence over polygon geometries; candidates within
@@ -353,7 +356,7 @@ rendering above it. The mask is hidden in Mercator.
 
 ### Measurement tools
 
-Set `"measurement": true` inside the presentation profile's `widgets` object to enable Position, Distance and Area. The standalone example enables them. Position accepts decimal degrees or degrees, minutes and seconds. Distance and area use spherical measurements and offer metric, statute and nautical units. A route shows the length of each segment and follows the mouse with the current distance until a double click or Enter finishes it; its segments are drawn as great circles, the shortest paths on the sphere. Each map keeps its own temporary measurement.
+Set `"measurement": true` inside the presentation profile's `widgets` object to enable Position, Distance and Area. The standalone example enables them. Position accepts decimal degrees or degrees, minutes and seconds. Distance and area use spherical measurements and offer metric, statute and nautical units. A route shows the length of each segment and follows the mouse with the current distance until a double click or Enter finishes it; its segments are drawn as great circles, the shortest paths on the sphere. The sides of an area are straight on the Mercator map and show no lengths. Each map keeps its own temporary measurement.
 
 ### Search
 
@@ -361,7 +364,9 @@ Set `widgets.search` to `{}` to search configured feature layers, including hidd
 
 ### Grid of meridians and parallels
 
-Set `"graticule": true` inside `widgets` to offer a **Grid** button. The grid is off at first; use `{ "initiallyVisible": true }` to start with it on. The spacing follows the zoom, from 30 degrees to one second of arc, and the lines are labelled. They need no data file, lie under the thematic features and do not react to clicks. On the globe the grid ends at 85° north and south, like the base maps. A shared view keeps the grid as the reader set it.
+Set `"graticule": true` inside `widgets` to offer a **Grid** button. The grid is off at first; use `{ "initiallyVisible": true }` to start with it on. The spacing follows the zoom and latitude, from 30 degrees to one second of arc, and the lines are labelled. They need no data file, lie under the thematic features and do not react to clicks. On the globe the grid ends at 85° north and south, like the base maps. When URL sharing is enabled, the address records the grid if the reader changed it from the profile's setting.
+
+On maps up to 480 px wide, the Compare, Measure and Grid buttons show only their icons.
 
 ### Choosing measurement tools, swipe choices and the layer control
 

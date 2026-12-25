@@ -26,7 +26,9 @@ whole world, made with [Natural Earth](https://www.naturalearthdata.com/) data. 
 - **Errors you can act on.** Every configuration file is validated when the map starts. An error names the file and
   the exact place that is wrong.
 - **Search and measurement.** Search across thematic layers or narrow the results to one layer. Optionally add
-  geographic place search with Photon. Measure positions, distances and areas directly on the map.
+  geographic place search with Photon. Measure positions, distances and areas directly on the map: a route shows the
+  length of each segment, and the distance follows the mouse.
+- **Grid of meridians and parallels.** Readers can turn on a labelled grid whose spacing follows the zoom.
 - **Share a map view.** Opt in to keeping the view and open feature in the address bar. Readers can copy the
   browser URL to reopen the same view. See [sharing a view](docs/usage.md#share-the-current-view-from-the-address-bar).
 - **Comparison and globe views.** A swipe divider compares different base maps, overlays and thematic layers.
@@ -80,7 +82,7 @@ The [installation guide](docs/installation.md) explains each step, including bui
 
 - The **map definition** lists the base maps and overlays the reader can choose from.
 - The **presentation profile** chooses the starting view, the single or swipe layout and which layers are switched
-  on at the start, and enables optional tools such as search and measurement.
+  on at the start, and enables optional tools such as search, measurement and the grid.
 - The optional **feature definition** points to your GeoJSON data and sets symbols, legend entries and popups.
 - The optional `data-map-sync-url` attribute lets this map use the page URL for sharing. Leave it off when
   embedding multiple maps.

@@ -79,6 +79,23 @@ tree, console errors, and failed network requests.
 7. Request cancellation remains distinguishable from a configuration failure.
 8. Cancellation while reading a response body is not misreported as malformed JSON.
 
+## Grid
+
+`tests/graticule.spec.ts` covers the spacing of the grid by zoom and latitude, the lines
+around the view, the antimeridian and the poles of the globe, the labels, and the place of
+the grid in the style. `tests/mapUrl.spec.ts` covers its state in a shared address.
+
+## Measurement And Selection
+
+`tests/MeasurementPanel.spec.ts` covers live and placed distances, segments, finishing and
+restarting a route, and a measurement covered by another panel. `tests/shapeEditing.spec.ts`
+covers great circles and the nearest place on a geometry. `tests/featureSelectionStyle.spec.ts`
+covers finding a clicked feature in the source data, including text, numeric, missing and
+repeated ids.
+
+Browser review must check the labels of the grid and of route segments over light, dark and
+imagery basemaps, and measuring by touch on a narrow map.
+
 ## Map Definition Loading
 
 `tests/loadMapDefinition.spec.ts` covers resource, redirect, and relative tile-template URL resolution, unique IDs, protocol-specific WMS and WMTS placeholders, base-layer presence, zoom ordering, strict colors and schema errors, network failures, malformed JSON, and cancellation.
