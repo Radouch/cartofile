@@ -33,6 +33,10 @@ These tests inspect the generated MapLibre style objects. They do not download t
 
 ## Runtime Initialization
 
+`tests/buildEntries.spec.ts` builds the site in memory and checks the stable filenames for both embedding
+methods and the named `createMap` export. `tests/initializeMapElements.spec.ts` checks that importing the API
+leaves automatic HTML embeds alone.
+
 `tests/createMap.spec.ts` tests the public `createMap` boundary:
 
 1. Passing something other than an `HTMLElement` as the container throws a `TypeError`.

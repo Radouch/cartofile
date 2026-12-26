@@ -17,6 +17,21 @@ describe('initializeMapElements', () => {
     }))
   })
 
+  it('leaves map elements alone when importing the programmatic API', async () => {
+    const container = document.createElement('div')
+    container.className = 'cartofile'
+    container.dataset.mapDefinition = 'map.json'
+    container.dataset.mapProfile = 'profile.json'
+    document.body.append(container)
+    try {
+      const api = await import('@/cartofile-api')
+      expect(api.createMap).toBe(createMap)
+      expect(createMap).not.toHaveBeenCalled()
+    } finally {
+      container.remove()
+    }
+  })
+
   it('initializes every element with its own profile', () => {
     const root = document.createElement('div')
     root.innerHTML = `
