@@ -13,7 +13,7 @@ files can host it. You do not need a database, PHP, Node.js or root access on th
    cartofile/
      index.html          full-page example map
      embedded.html       example with two maps inside a page
-     assets/             the application (cartofile.js, cartofile.css and other files)
+     assets/             the application (cartofile.js, cartofile-api.js, cartofile.css and other files)
      config/             the example configuration and data
      schemas/            JSON Schemas for the configuration files
    ```
@@ -27,6 +27,15 @@ files can host it. You do not need a database, PHP, Node.js or root access on th
 To upgrade, back up your installation and update the application assets and schemas from the new archive. Keep
 your own configuration, data, HTML, styles and media, and compare them with the updated examples before
 overwriting any files. Read the release notes first for configuration-format changes.
+
+Upload the entire `assets/` folder from the same build. Host pages can keep linking to `assets/cartofile.js`
+for automatic HTML setup or [importing `createMap` from `assets/cartofile-api.js`](usage.md#from-javascript)
+for JavaScript setup. Both modules load additional files whose names can change with each build.
+If you use versioned folders, update the version in the URL when you upgrade.
+
+The published 0.7.0 release and earlier releases lack `cartofile-api.js`. If your page imports a generated
+file such as `createMap-<hash>.js`, switch to the named `createMap` import once you install a build that
+includes `cartofile-api.js`. Existing HTML embeds need no changes.
 
 ### Upgrade to 0.7.0
 

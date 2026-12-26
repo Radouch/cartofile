@@ -199,6 +199,9 @@ example `config/profiles/swipe-mercator.json` compares terrain shading with the 
 
 ## Embedding in your own page
 
+Use `cartofile.js` to start maps from HTML attributes. If your application decides when to create a map
+or supplies an editing integration, use [`cartofile-api.js` from JavaScript](#from-javascript).
+
 ### On the same website
 
 Load the stylesheet and the script once, then add as many `cartofile` elements as you need. Give each map a height,
@@ -267,21 +270,32 @@ GitHub Pages already sends this header.
 
 ### From JavaScript
 
-Applications that create maps themselves can call `createMap(container, options)` from
-`src/runtime/createMap.ts`:
+Import `createMap` directly from the installed `assets/cartofile-api.js` module. This example assumes you
+uploaded CartoFile to `/cartofile/`. It runs in the browser without a build step or a copy of the source code.
 
-```ts
-import { createMap } from './runtime/createMap'
+```html
+<div id="map" style="height: 480px" aria-label="Map of our field trips"></div>
 
-const map = createMap(document.querySelector('#map')!, {
-  mapDefinition: './config/maps/map-definition.json',
-  profile: './config/profiles/single-standalone.json',
-  featureDefinition: './config/features/feature-definition.json',
-})
+<script type="module">
+  import { createMap } from '/cartofile/assets/cartofile-api.js'
 
-await map.ready
-// Later, when the map is removed from the page:
-map.dispose()
+  const map = createMap(document.getElementById('map'), {
+    mapDefinition: '/cartofile/config/maps/map-definition.json',
+    profile: '/cartofile/config/profiles/single-standalone.json',
+    featureDefinition: '/cartofile/config/features/feature-definition.json',
+  })
+
+  await map.ready
+</script>
 ```
 
-CartoFile is not published as an npm package yet, so this needs a copy of the source code.
+Importing the API leaves the page untouched until you call `createMap(container, options)`. You can pass
+`syncUrl: true`, a custom `stylesheet` or an [`editingIntegration`](feature-editing-prototype.md#integration).
+Relative configuration paths resolve against the host page. The map includes its own UI styles.
+
+`map.ready` resolves when the map starts and rejects if startup fails. Call `map.dispose()` before removing
+or reusing the container. If the page also loads `cartofile.js` for other maps, reserve the `cartofile`
+class for those automatic embeds to avoid initializing a map twice.
+
+Always import from `cartofile-api.js`. The [installation guide](installation.md#install-a-release-on-your-web-hosting)
+explains how to upgrade from a generated `createMap-<hash>.js` import.

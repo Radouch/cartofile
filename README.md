@@ -65,6 +65,7 @@ CartoFile is young. Please check that these limits suit you before you build on 
 
 The [installation guide](docs/installation.md) explains each step, including building from source. The
 [usage guide](docs/usage.md) shows how to make your own map and how to embed it in another page.
+If your application creates maps in JavaScript, [import `createMap` from `assets/cartofile-api.js`](docs/usage.md#from-javascript).
 
 ## How a map is described
 
